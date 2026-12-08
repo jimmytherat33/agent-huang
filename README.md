@@ -2,16 +2,14 @@
 
 ![Agent Huang banner](thumbnail.png)
 
-Agent Huang brings NVIDIA intelligence into the Chrome browser — a powerful AI agent that lives in your sidebar and can open, read, click, fill, scroll, run JavaScript, take screenshots, download files, edit page DOM, schedule tasks, and more.
+Agent Huang brings AI intelligence into the Chrome browser — a powerful AI agent that lives in your sidebar and can open, read, click, fill, scroll, run JavaScript, take screenshots, download files, edit page DOM, schedule tasks, and more.
 
 Think of it like Claude, but for your browser. It turns Chrome into a fully autonomous, browser-native agent you control from a persistent console with session memory and compaction.
 
 ## What you need
 
 - **Chrome** (Manifest V3)
-- A **free NVIDIA API key** from [build.nvidia.com](https://build.nvidia.com) → API Keys
-
-That's it. The extension connects to NVIDIA's endpoint (`https://integrate.api.nvidia.com/v1`) using the model `nvidia/nemotron-3.5-super-vl-120b-a12b`. The endpoint and model are fixed in this build, so there's nothing to configure except your API key.
+- An API key for the extension's configured endpoint
 
 ## Install
 
@@ -44,7 +42,7 @@ Use **schedule_event** to run an agent on a schedule (every N minutes, or at a s
 
 ## Settings
 
-Only one setting is user-facing: your **API key**. Paste your `nvapi-…` key and save. Stored locally in your browser only.
+Only one setting is user-facing: your **API key**. Paste your key and save. Stored locally in your browser only.
 
 ## ⚠ Use with care
 
@@ -53,9 +51,11 @@ Agent Huang acts fast and can click Submit / Pay / Delete / Send faster than a h
 ## Screenshots
 
 ![Sidebar console](screen1.png)
+![Agent in action](screen2.png)
+![More agent views](screen3.png)
 ![Settings](settings.png)
 ![Skill library](skills.png)
 
 ---
 
-Built to turn your browser into a powerful, free agent — all you need is a free NVIDIA API key.
+Built to turn your browser into a powerful agent you control from the sidebar.
