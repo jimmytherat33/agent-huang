@@ -1,0 +1,113 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Agent Huang</title>
+  <link rel="stylesheet" href="panel.css" />
+</head>
+<body>
+  <header>
+    <div class="brand"><img class="brand-logo" src="../icons/icon128.png" alt="Agent Huang" /> AGENT HUANG</div>
+    <div class="header-actions">
+      <button id="btn-collapse" title="Toggle tool collapse">Collapse</button>
+      <button id="btn-logs" title="Diagnostics">Logs</button>
+      <button id="btn-skills" title="Saved skills">Skills</button>
+      <button id="btn-scheduled" title="Scheduled events">Scheduled</button>
+      <button id="btn-new" title="New session">+ New</button>
+      <button id="btn-options" title="Settings">Settings</button>
+    </div>
+  </header>
+
+  <div class="panel-banner"><img src="../icons/banner.png" alt="Agent Huang" /></div>
+
+  <div class="session-bar">
+    <select id="session-select" title="Session"></select>
+    <button id="btn-clear" class="icon-btn" title="Clear current session">Clear</button>
+    <button id="btn-delete" class="icon-btn danger" title="Delete session">Del</button>
+    <div class="skill-chip" title="Skills loaded in this session">
+      <span class="skill-chip-label">Skills</span>
+      <span id="skills-count" class="skill-count">0</span>
+      <button id="btn-skills-open" class="plus-btn" title="Add or remove skills for this session">+</button>
+    </div>
+  </div>
+
+  <div id="status" class="status idle"><span id="status-dot"></span><span id="status-text">Ready</span><span id="status-dots" class="dots" hidden><i></i><i></i><i></i></span></div>
+  <div id="retry-banner" class="retry-banner" hidden>Rate limited (429) — retrying in <span id="retry-seconds">0</span>s…</div>
+
+  <div id="stream-wrap">
+    <main id="stream" aria-live="polite"></main>
+    <button id="btn-scroll-lock" class="scroll-lock" hidden title="Jump to latest">⬇</button>
+  </div>
+
+  <div id="queue-bar" hidden aria-live="polite"></div>
+
+  <div id="logs-panel" hidden>
+    <div class="logs-head">
+      <span>Diagnostics</span>
+      <span>
+        <button id="btn-test-connection">Test connection</button>
+        <button id="btn-clear-logs">Clear</button>
+        <button id="btn-close-logs">Close</button>
+      </span>
+    </div>
+    <div id="logs-body"></div>
+  </div>
+
+  <div id="skills-panel" hidden>
+    <div class="logs-head">
+      <span>Skill Library <span id="library-skills-count" class="skill-count">0</span></span>
+      <span>
+        <button id="btn-skills-add">+ Add</button>
+        <button id="btn-skills-import">Import</button>
+        <button id="btn-skills-export">Export</button>
+        <button id="btn-close-skills">Close</button>
+      </span>
+    </div>
+    <div class="skills-hint">
+      Manage the list of skills available to every session. Use the <b>+</b> button in the session bar to choose which skills a session uses.
+    </div>
+    <div id="skills-msg" class="skills-msg"></div>
+    <div id="skills-body"></div>
+    <div id="skills-editor" hidden>
+      <div class="skills-editor-row">
+        <input id="skill-name" placeholder="Skill name (optional — auto-filled from the script if left blank)" />
+      </div>
+      <div class="skills-editor-row">
+        <textarea id="skill-notes" rows="14" placeholder="Paste the full script / procedure here.&#10;&#10;Multi-line is fine — line breaks are preserved exactly as written, so paste the whole script without reformatting it.&#10;&#10;Example:&#10;1. Click a post number to open the quick reply panel.&#10;2. Fill the LAST textarea[name=com] (the quick reply panel, not the main form).&#10;3. Click the '🧩 Solve + Post' button — NOT the main 'Post' submit."></textarea>
+      </div>
+      <div class="skills-editor-actions">
+        <button id="skill-save" class="primary">Save skill</button>
+        <button id="skill-cancel">Cancel</button>
+        <span id="skill-msg" class="hint"></span>
+      </div>
+    </div>
+  </div>
+
+  <div id="session-skills-panel" hidden>
+    <div class="logs-head">
+      <span>This Session's Skills <span id="session-skills-count" class="skill-count">0</span></span>
+      <span>
+        <button id="btn-close-session-skills">Close</button>
+      </span>
+    </div>
+    <div class="skills-hint">
+      Pick the skills this session should use. Changes apply to this session only — other sessions keep their own selection.
+    </div>
+    <div id="session-skills-body"></div>
+  </div>
+
+  <div id="composer">
+    <div id="context-hint" class="hint"></div>
+    <textarea id="input" rows="3" placeholder="Tell it what to do… Enter to send, Shift+Enter for a new line."></textarea>
+    <div class="composer-actions">
+      <button id="btn-stop" class="stop" hidden>Stop</button>
+      <button id="btn-send" class="primary">Send</button>
+    </div>
+  </div>
+
+  <footer id="credit">Made by <a id="credit-link" href="https://github.com/jimmytherat33" target="_blank" rel="noopener noreferrer">Evan Zim</a></footer>
+
+  <script src="panel.js"></script>
+</body>
+</html>

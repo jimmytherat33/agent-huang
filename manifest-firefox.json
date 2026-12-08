@@ -1,0 +1,74 @@
+{
+  "manifest_version": 3,
+  "name": "Agent Huang",
+  "version": "0.3.0",
+  "description": "Browser-native agent with a persistent console, session memory and compaction.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "permissions": [
+    "tabs",
+    "storage",
+    "scripting",
+    "activeTab",
+    "unlimitedStorage",
+    "notifications",
+    "downloads",
+    "cookies",
+    "clipboardRead",
+    "clipboardWrite",
+    "webNavigation",
+    "history",
+    "sessions",
+    "alarms",
+    "contextMenus",
+    "declarativeNetRequest"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "lib/background.bundle.js",
+    "scripts": ["lib/background.bundle.js"]
+  },
+  "action": {
+    "default_title": "Open Agent Huang",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "sidebar_action": {
+    "default_panel": "panel/panel.html",
+    "default_title": "Agent Huang",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    },
+    "open_at_install": false
+  },
+  "options_page": "panel/options.html",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "agent-huang@agent-huang.local",
+      "strict_min_version": "126.0",
+      "data_collection_permissions": {
+        "required": ["none"]
+      }
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content/page.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

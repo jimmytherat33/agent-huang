@@ -1,0 +1,16 @@
+{
+  "name": "agent-huang",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Browser-native agent console with persistent sessions and compaction.",
+  "scripts": {
+    "build": "esbuild lib/background.js --bundle --format=iife --target=es2020 --outfile=lib/background.bundle.js && node build-chrome-manifest.cjs",
+    "lint": "web-ext lint --source-dir .",
+    "test": "node test/logic-test.cjs && node test/memory-test.cjs && node test/compaction-tool-test.cjs && node test/queue-test.cjs && node test/empty-response-test.cjs",
+    "run:firefox": "web-ext run --source-dir . --no-reload"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "web-ext": "^10.0.0"
+  }
+}

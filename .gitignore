@@ -1,0 +1,7 @@
+node_modules/
+package-lock.json
+.web-ext-config.mjs
+web-ext-artifacts/
+*.zip
+.DS_Store
+Thumbs.db

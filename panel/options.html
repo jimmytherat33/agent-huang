@@ -1,0 +1,50 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Agent Huang Settings</title>
+  <style>
+    body { background: #0b1020; color: #dbe4ff; font: 14px/1.5 system-ui, sans-serif; margin: 0; padding: 24px; }
+    h1 { font-size: 18px; margin: 0 0 18px; }
+    label { display: block; margin: 12px 0 4px; color: #9fb0d8; font-size: 12px; }
+    input { width: 100%; max-width: 680px; background: #121a30; color: #dbe4ff; border: 1px solid #243052; border-radius: 6px; padding: 8px; font: inherit; }
+    input[type=number] { max-width: 180px; }
+    .hint { font-size: 11px; color: #7f8bb0; margin-top: 4px; }
+    button { margin-top: 20px; background: #76b900; color: #08110a; border: 0; border-radius: 6px; padding: 9px 16px; font-weight: 700; cursor: pointer; }
+    #saved { color: #9be111; margin-left: 10px; font-size: 12px; }
+    .banner { width: 100%; max-width: 680px; display: block; border-radius: 10px; margin: 0 0 16px; box-shadow: 0 0 18px rgba(118,185,0,.3); }
+  </style>
+</head>
+<body>
+  <img class="banner" src="../icons/banner.png" alt="Agent Huang" />
+  <h1>Agent Huang Settings</h1>
+
+  <label>API key</label>
+  <input id="apiKey" type="password" autocomplete="off" placeholder="Paste your API key" />
+  <div class="hint">Stored locally in your browser only.</div>
+  <div class="hint" id="key-status" style="margin-top:6px;"></div>
+
+  <label>Max context messages (before compaction)</label>
+  <input id="maxContextMessages" type="number" min="4" />
+  <label>Max tool rounds per task</label>
+  <input id="maxToolRounds" type="number" min="1" />
+  <label>Context window (tokens, for compaction threshold)</label>
+  <input id="contextWindow" type="number" min="4096" />
+  <div class="hint">Compaction triggers at ~75% of this value.</div>
+  <label>Max output tokens</label>
+  <input id="maxTokens" type="number" min="256" />
+  <label>Max tool-loop attempts before giving up</label>
+  <input id="maxLoopAttempts" type="number" min="1" max="1000" />
+  <div class="hint">How many times the agent may repeat the same tool call before stopping. Default 232.</div>
+  <label>Request timeout (ms)</label>
+  <input id="requestTimeoutMs" type="number" min="10000" />
+
+  <button id="save">Save</button><span id="saved"></span>
+  <button id="reset" style="background:#243052;color:#dbe4ff;border:1px solid #243052;margin-left:10px;">Reset defaults</button>
+  <button id="test" style="background:#243052;color:#dbe4ff;border:1px solid #243052;margin-left:10px;">Test connection</button>
+  <div class="hint" id="test-result" style="margin-top:8px;white-space:pre-wrap;"></div>
+  <div class="hint" id="build-tag" style="margin-top:14px;opacity:.6;"></div>
+
+  <script src="options.js"></script>
+</body>
+</html>

@@ -1,0 +1,53 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Scheduled events</title>
+  <style>
+    :root { --bg:#0b1020; --bg2:#121a30; --line:#243052; --text:#dbe4ff; --muted:#7f8bb0; --accent:#76b900; --danger:#ff5d6c; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font:13px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; padding:18px; }
+    header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; }
+    h1 { font-size:16px; margin:0; }
+    .hint { color:var(--muted); font-size:11px; }
+    .card, form { background:var(--bg2); border:1px solid var(--line); border-radius:8px; padding:12px; margin-bottom:10px; }
+    .grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    label { display:block; font-size:11px; color:#9fb0d8; margin:6px 0 3px; }
+    input, textarea, select { width:100%; background:#0a0f1e; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px; font:inherit; }
+    textarea { min-height:70px; resize:vertical; }
+    .actions { display:flex; gap:6px; margin-top:8px; flex-wrap:wrap; }
+    button { background:var(--accent); color:#08110a; border:0; border-radius:6px; padding:7px 12px; font-weight:700; cursor:pointer; }
+    button.secondary { background:#243052; color:var(--text); }
+    button.danger { background:var(--danger); color:#200; }
+    .row { display:flex; align-items:center; gap:8px; }
+    .meta { color:var(--muted); font-size:11px; margin-top:6px; }
+    .empty { color:var(--muted); text-align:center; padding:20px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div><h1>Scheduled events</h1><div class="hint">Only scheduled events. Add, edit, disable, run, or remove.</div></div>
+    <button id="refresh" class="secondary">Refresh</button>
+  </header>
+
+  <form id="new-event">
+    <div class="grid">
+      <div><label>Title</label><input id="new-title" required placeholder="Check inbox" /></div>
+      <div><label>Type</label><select id="new-type"><option value="every">every</option><option value="at">at</option></select></div>
+    </div>
+    <label>Instructions for the scheduled agent</label>
+    <textarea id="new-instructions" required placeholder="Run every 5 minutes and ..."></textarea>
+    <div class="grid">
+      <div><label>Interval minutes (every)</label><input id="new-interval" type="number" min="1" value="5" /></div>
+      <div><label>Run at (at)</label><input id="new-when" type="datetime-local" /></div>
+    </div>
+    <label>Original schedule phrase</label><input id="new-schedule-text" placeholder="every 5 minutes / Schedule this to run at ..." />
+    <label>Skills</label><input id="new-skills" placeholder="all or skill ids/names comma-separated" />
+    <div class="actions"><button type="submit">Add scheduled event</button></div>
+  </form>
+
+  <div id="events"></div>
+  <script src="scheduled.js"></script>
+</body>
+</html>
