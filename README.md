@@ -11,10 +11,13 @@ Think of it like Claude, but for your browser. It turns Chrome into a fully auto
 - **Chrome** (Manifest V3)
 - An API key for the extension's configured endpoint
 
+## Download
+
+Get the latest build: **[agent-huang.zip](https://github.com/jimmytherat33/agent-huang/releases/download/v0.3.0/agent-huang.zip)** (~4 MB)
+
 ## Install
 
-1. Download the latest `agent-huang.zip` from the Releases section.
-2. Unzip it to a folder.
+1. Download and unzip `agent-huang.zip` to a folder.
 3. Open Chrome and go to `chrome://extensions`.
 4. Turn on **Developer mode** (top right).
 5. Click **Load unpacked** and select the unzipped folder.
