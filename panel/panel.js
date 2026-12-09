@@ -8,6 +8,10 @@ const sendBtn = $("btn-send");
 const stopBtn = $("btn-stop");
 const statusEl = $("status");
 const statusText = $("status-text");
+const brandVersion = $("brand-version");
+if (brandVersion) {
+  try { brandVersion.textContent = "v" + chrome.runtime.getManifest().version; } catch (e) {}
+}
 
 let currentId = null;
 let sessionsCache = [];

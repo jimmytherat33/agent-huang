@@ -32,6 +32,7 @@ header {
 .brand { font-weight: 700; letter-spacing: .08em; font-size: 12px; display: flex; align-items: center; gap: 8px; flex: 0 1 auto; min-width: 0; }
 .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); flex: none; }
 .brand-logo { width: 22px; height: 22px; border-radius: 6px; object-fit: cover; flex: none; box-shadow: 0 0 8px rgba(118,185,0,.55); }
+.version { font-weight: 600; font-size: 9px; letter-spacing: .04em; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 0 5px; }
 .header-actions { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; align-items: center; max-width: 100%; min-width: 0; }
 .header-actions button { flex: 0 1 auto; min-width: 0; padding: 4px 7px; font-size: 11px; }
 
