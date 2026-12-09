@@ -9,7 +9,9 @@ Think of it like Claude, but for your browser. It turns Chrome into a fully auto
 ## What you need
 
 - **Chrome** (Manifest V3)
-- An API key for the extension's configured endpoint
+- A **free NVIDIA API key** from [build.nvidia.com](https://build.nvidia.com) → API Keys
+
+**Agent Huang is free.** You don't pay anything for the extension — you just need a free NVIDIA API key to power it.
 
 ## Download
 
