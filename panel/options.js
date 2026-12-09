@@ -1,6 +1,6 @@
 const $ = (id) => document.getElementById(id);
 const KEY = "cca_state_v1";
-const fields = ["apiKey", "maxContextMessages", "maxToolRounds", "contextWindow", "maxTokens", "maxLoopAttempts", "requestTimeoutMs"];
+const fields = ["baseUrl", "apiKey", "model", "maxContextMessages", "maxToolRounds", "contextWindow", "maxTokens", "maxLoopAttempts", "requestTimeoutMs"];
 const numbers = new Set(["maxContextMessages", "maxToolRounds", "contextWindow", "maxTokens", "maxLoopAttempts", "requestTimeoutMs"]);
 
 const DEFAULT_CONFIG = {

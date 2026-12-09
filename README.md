@@ -13,6 +13,10 @@ Think of it like Claude, but for your browser. It turns Chrome into a fully auto
 
 **Agent Huang is free.** You don't pay anything for the extension — you just need a free NVIDIA API key to power it.
 
+### Use any model you like
+
+You're not locked to NVIDIA. Agent Huang speaks the OpenAI-compatible API, so you can point it at Claude, OpenAI, Gemini, or any other provider's compatible endpoint. Set the **Base URL** and **Model** in Settings (they default to the NVIDIA endpoint and model), paste that provider's API key, and go.
+
 ## Download
 
 Get the latest build: **[agent-huang.zip](https://github.com/jimmytherat33/agent-huang/releases/download/v0.3.0/agent-huang.zip)** (~4 MB)
