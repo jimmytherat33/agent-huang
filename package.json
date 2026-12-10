@@ -1,6 +1,6 @@
 {
   "name": "agent-huang",
-  "version": "0.4.16",
+  "version": "0.4.18",
   "private": true,
   "description": "Browser-native agent console with persistent sessions and compaction.",
   "scripts": {
