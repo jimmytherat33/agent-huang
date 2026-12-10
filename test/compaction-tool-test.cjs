@@ -89,7 +89,10 @@ function check(label, condition, extra) {
   check("compaction ran", summaryCalls >= 1, summaryCalls);
   check("summaryThrough starts on a non-tool message", !!(st.messages[st.summaryThrough] && st.messages[st.summaryThrough].role !== "tool"), st.summaryThrough);
 
-  const chatBodies = requestBodies.filter((b) => !/compress agent session history/i.test(String(b.messages?.[0]?.content || "")));
+  const chatBodies = requestBodies.filter((b) => {
+    const sys = String(b.messages?.[0]?.content || "");
+    return !/compress agent session history/i.test(sys) && !/maintain a compact, factual agent memory/i.test(sys);
+  });
   const body = chatBodies[chatBodies.length - 1];
   check("chat request was sent", !!body);
   const msgs = body ? body.messages : [];
