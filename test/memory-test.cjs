@@ -78,4 +78,10 @@ function bgSend(msg) {
   const active = await bgSend({ type: "set-active", id: s.session.id });
   console.log("Revived active:", active.session.id === s.session.id, "messages:", active.session.messages.length);
   console.log("NIM calls:", nimCalls);
+
+  const mem = await bgSend({ type: "call-tool", name: "update_memory", args: { content: "GOAL: compaction test\nCURRENT: 12 messages" } });
+  console.log("Memory update:", JSON.stringify(mem.result));
+  console.log("Memory stored:", JSON.stringify(storage[stateKey].sessions[s.session.id].memory));
+  const found = await bgSend({ type: "call-tool", name: "memory_search", args: { query: "message 5", limit: 3 } });
+  console.log("Memory search:", JSON.stringify(found.result).slice(0, 500));
 })();
