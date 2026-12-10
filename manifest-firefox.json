@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Agent Huang",
-  "version": "0.4.8",
+  "version": "0.4.9",
   "description": "Browser-native agent with a persistent console, session memory and compaction.",
   "icons": {
     "16": "icons/icon16.png",
@@ -65,6 +65,13 @@
     }
   },
   "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content/csp-off.js"],
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_about_blank": true
+    },
     {
       "matches": ["<all_urls>"],
       "js": ["content/page.js"],

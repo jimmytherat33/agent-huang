@@ -19,7 +19,7 @@ You're not locked to NVIDIA. Agent Huang speaks the OpenAI-compatible API, so yo
 
 ## Download
 
-Get the latest build: **[agent-huang.zip](https://github.com/jimmytherat33/agent-huang/releases/download/v0.4.8/agent-huang.zip)** (~4 MB)
+Get the latest build: **[agent-huang.zip](https://github.com/jimmytherat33/agent-huang/releases/download/v0.4.9/agent-huang.zip)** (~4 MB)
 
 ## Install
 
