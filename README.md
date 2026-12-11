@@ -97,6 +97,10 @@ Point Agent Huang at a page it has never seen and it works out the controls for 
 
 ![Agent Huang playing poker in the browser](poker.png)
 
+**Email & socials** — working an inbox: reading messages, triaging them, and drafting replies. The same pattern covers social feeds, DMs, and any repetitive inbox or posting flow you want automated.
+
+![Agent Huang handling email in the browser](email.png)
+
 ## Screenshots
 
 ![Sidebar console](screen1.png)
