@@ -19,7 +19,7 @@ You're not locked to NVIDIA. Agent Huang speaks the OpenAI-compatible API, so yo
 
 ## Download
 
-Get the latest build: **[agent-huang.zip](https://github.com/jimmytherat33/agent-huang/releases/download/v0.4.20/agent-huang.zip)** (~4 MB)
+Get the latest build: **[agent-huang.zip](https://github.com/jimmytherat33/agent-huang/releases/download/v0.4.22/agent-huang.zip)** (~4 MB)
 
 ## Install
 
@@ -68,3 +68,4 @@ Agent Huang acts fast and can click Submit / Pay / Delete / Send faster than a h
 ---
 
 Built to turn your browser into a powerful agent you control from the sidebar.
+
