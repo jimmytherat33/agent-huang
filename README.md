@@ -49,6 +49,34 @@ The agent can create and download text, URLs, files, base64 blobs, and PDFs, and
 
 Use **schedule_event** to run an agent on a schedule (every N minutes, or at a specific time). Scheduled runs run unfocused in the background — great for checking inboxes or running jobs while you sleep.
 
+## Just ask: skills & schedules by chat
+
+You don't have to touch the **Skills** or **Scheduled** tabs. Tell the agent in the composer and it calls the same tools the GUI uses.
+
+**Save or update a skill**
+- "Save a skill called *Post to Forum X* with these steps: open the new-post page, fill title, paste body, click Submit, then confirm the post appears."
+- "Update the *Post to Forum X* skill — the submit button selector is now `button[type=submit]`."
+- "Add a note to the *Checkout* skill that the Continue button moves after scrolling."
+- "Delete the *Old flow* skill."
+
+**Import a skill from a URL**
+- "Fetch https://example.com/my-skill.md and save it as a skill named *Example flow*."
+- "Get the skill instructions from <url> and update the *Reddit post* skill with them."
+
+The agent fetches the page and stores its contents as the skill's notes, so any gist, pastebin, or docs page you control works as a source.
+
+**Schedule an event**
+- "Every 5 minutes, check the inbox at <url> and tell me about new messages."
+- "At 9:00 tomorrow, open <url> and click the daily check-in button."
+- "Schedule this to run every 30 minutes using the *Post to Forum X* skill."
+
+**Change or remove a schedule**
+- "Change the every-5-minutes job to every 15 minutes."
+- "Disable the 9am check-in job."
+- "Delete the daily reports schedule."
+
+Natural language is enough — you don't need to name the underlying tools (`save_skill`, `update_skill`, `schedule_event`, `update_scheduled_event`, `delete_scheduled_event`).
+
 ## Settings
 
 Only one setting is user-facing: your **API key**. Paste your key and save. Stored locally in your browser only.
