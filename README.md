@@ -57,6 +57,18 @@ Only one setting is user-facing: your **API key**. Paste your key and save. Stor
 
 Agent Huang acts fast and can click Submit / Pay / Delete / Send faster than a human. That speed can trigger anti-AI detection mechanisms on some sites, and irreversible actions cannot be undone. Always verify critical actions yourself. With power comes responsibility — you are responsible for what the agent does in your browser.
 
+## Examples: learning any page
+
+Point Agent Huang at a page it has never seen and it works out the controls for itself — reading the DOM, running JavaScript, clicking, and verifying state — then keeps playing. These are real runs on arbitrary sites:
+
+**Chess** — playing White against the Novice AI on [jschess.org](https://www.jschess.org/chess/ai). It read the board squares and pieces, computed move targets, and held its own into the middlegame.
+
+![Agent Huang playing chess against the Novice AI](chess.png)
+
+**Poker** — playing a hand on a plain CSS/JS poker table. It read the pot, its hole cards, and the board, then reasoned about calling to see the river.
+
+![Agent Huang playing poker in the browser](poker.png)
+
 ## Screenshots
 
 ![Sidebar console](screen1.png)
