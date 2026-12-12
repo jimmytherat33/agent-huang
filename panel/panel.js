@@ -41,6 +41,20 @@ function send(msg) {
   });
 }
 
+function showToast(text, kind) {
+  const wrap = $("toast-wrap");
+  if (!wrap) return;
+  const t = document.createElement("div");
+  t.className = "toast" + (kind === "error" ? " err" : "");
+  t.setAttribute("role", "status");
+  t.textContent = String(text);
+  wrap.appendChild(t);
+  setTimeout(() => {
+    t.classList.add("out");
+    setTimeout(() => t.remove(), 300);
+  }, 4200);
+}
+
 function escapeHtml(s) {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
@@ -87,9 +101,14 @@ function fmtTs(ts) {
   return `${h}:${m}:${s}`;
 }
 
-function showRetryBanner(seconds) {
+function showRetryBanner(seconds, status = 429) {
   const banner = $("retry-banner");
   const counter = $("retry-seconds");
+  const label = $("retry-label");
+  const statusEl = $("retry-status");
+  const code = Number(status) || 429;
+  if (label) label.textContent = code === 503 ? "NVIDIA service unavailable" : code === 429 ? "Rate limited" : "Service busy";
+  if (statusEl) statusEl.textContent = String(code);
   retryEnds = Date.now() + seconds * 1000;
   if (banner) { banner.hidden = false; counter.textContent = String(seconds); }
   if (retryTimer) { clearInterval(retryTimer); retryTimer = null; }
@@ -325,6 +344,30 @@ async function loadSessions(keepCurrent) {
   return active.session;
 }
 
+let lastSessionSig = "";
+async function refreshSessionOptions() {
+  try {
+    const res = await send({ type: "list-sessions" });
+    const sessions = res.sessions || [];
+    const sig = sessions.map((s) => [s.id, s.title, s.status, s.messageCount].join(":")).join("|");
+    if (sig === lastSessionSig) return;
+    lastSessionSig = sig;
+    sessionsCache = sessions;
+    const keep = select.value || currentId;
+    select.innerHTML = "";
+    for (const s of sessionsCache) {
+      const opt = document.createElement("option");
+      opt.value = s.id;
+      opt.textContent = `${s.title}${s.status === "running" ? " (running)" : ""} · ${s.messageCount} msgs`;
+      select.appendChild(opt);
+    }
+    select.value = keep;
+  } catch (e) {}
+}
+setInterval(() => {
+  if (document.activeElement !== select && !document.hidden) refreshSessionOptions();
+}, 5000);
+window.addEventListener("focus", refreshSessionOptions);
 async function renderSession(force) {
   const res = await send({ type: "get-session", id: currentId });
   const session = res.session;
@@ -497,6 +540,27 @@ stopBtn.addEventListener("click", () => send({ type: "stop" }));
 
 $("btn-scheduled").addEventListener("click", () => send({ type: "open-scheduled" }).catch(() => {}));
 
+let scheduledRunningSeen = null;
+async function refreshScheduledBadge() {
+  try {
+    const res = await send({ type: "scheduled-list" });
+    const running = (res.events || []).filter((ev) => ev.running);
+    const ids = new Set(running.map((ev) => ev.id));
+    if (scheduledRunningSeen) {
+      for (const ev of running) {
+        if (!scheduledRunningSeen.has(ev.id)) showToast("Scheduled event running: " + (ev.title || "task"));
+      }
+    }
+    scheduledRunningSeen = ids;
+    const n = running.length;
+    const btn = $("btn-scheduled");
+    btn.classList.toggle("running", n > 0);
+    btn.title = n ? `${n} scheduled event${n === 1 ? "" : "s"} running` : "Scheduled events";
+  } catch (e) {}
+}
+refreshScheduledBadge();
+setInterval(refreshScheduledBadge, 5000);
+
 $("btn-new").addEventListener("click", async () => {
   await send({ type: "new-session", title: "Session " + (sessionsCache.length + 1) });
   clearQueueBar();
@@ -505,6 +569,7 @@ $("btn-new").addEventListener("click", async () => {
   await renderSession(true);
   await refreshSkillCount();
   if (!sessionSkillsPanel.hidden) await refreshSessionSkills();
+  if (!filesPanel.hidden) await refreshFiles();
   input.focus();
 });
 
@@ -516,6 +581,7 @@ select.addEventListener("change", async () => {
   await renderSession(true);
   await refreshSkillCount();
   if (!sessionSkillsPanel.hidden) await refreshSessionSkills();
+  if (!filesPanel.hidden) await refreshFiles();
 });
 
 $("btn-clear").addEventListener("click", async () => {
@@ -605,6 +671,11 @@ const sessionSkillsPanel = $("session-skills-panel");
 const sessionSkillsBody = $("session-skills-body");
 let editingSkillId = null;
 let skillsState = { all: [], enabledIds: [], allEnabled: true };
+let suppressSkillToastUntil = 0;
+function skillToast(text, kind) {
+  suppressSkillToastUntil = Date.now() + 2000;
+  showToast(text, kind);
+}
 
 function currentSessionId() {
   return $("session-select").value || null;
@@ -663,6 +734,7 @@ function skillRow(s, opts) {
     del.addEventListener("click", async (e) => {
       e.stopPropagation();
       await send({ type: "delete-skill", id: s.id });
+      skillToast("Deleted skill " + (s.name || "skill"));
       await refreshLibrary();
       await refreshSessionSkills();
     });
@@ -721,6 +793,7 @@ function renderSessionSkills(state) {
     if (add) ids.add(s.id);
     else ids.delete(s.id);
     await send({ type: "set-session-skills", sessionId: currentSessionId(), ids: [...ids] });
+    skillToast((add ? "Loaded " : "Unloaded ") + (s.name || "skill"));
     await refreshSessionSkills();
   };
 
@@ -847,10 +920,12 @@ $("skill-save").addEventListener("click", async () => {
     return;
   }
   if (!name) name = nameFromScript(notes);
+  const wasEditing = !!editingSkillId;
   const res = await send({ type: "save-skill", skill: { id: editingSkillId, name, notes } });
   if (res && res.ok) {
     closeSkillEditor();
     $("skills-msg").textContent = `Saved "${res.skill.name}" to the library.`;
+    skillToast((wasEditing ? "Updated " : "Created ") + "skill " + res.skill.name);
     await refreshLibrary();
   } else {
     $("skill-msg").textContent = "Save failed: " + (res && res.error ? res.error : "unknown error");
@@ -864,8 +939,10 @@ $("btn-skills-export").addEventListener("click", async () => {
   try {
     await navigator.clipboard.writeText(text);
     $("skills-msg").textContent = `Copied ${skills.length} skill(s) to the clipboard.`;
+    showToast(`Copied ${skills.length} skill${skills.length === 1 ? "" : "s"}`);
   } catch (e) {
     $("skills-msg").textContent = "Clipboard blocked. Use the download button instead.";
+    showToast("Clipboard blocked", "error");
   }
   const blob = new Blob([text], { type: "application/json" });
   const a = document.createElement("a");
@@ -883,26 +960,355 @@ $("btn-skills-import").addEventListener("click", async () => {
     const list = Array.isArray(parsed) ? parsed : parsed.skills;
     const res = await send({ type: "import-skills", skills: list || [] });
     $("skills-msg").textContent = `Imported: ${res.result.added} new, ${res.result.updated} updated (${res.result.total} total).`;
+    skillToast(`Imported ${res.result.added} new, ${res.result.updated} updated skills`);
     await refreshLibrary();
   } catch (e) {
     $("skills-msg").textContent = "Import failed: " + e.message;
   }
 });
 
+const filesPanel = $("files-panel");
+const filesBody = $("files-body");
+const fileEditor = $("file-editor");
+let editingFileName = null;
+let selectedGlobalFiles = new Set();
+
+function isTextLikeFile(file) {
+  const type = String(file.type || "").toLowerCase();
+  if (type.startsWith("text/")) return true;
+  if (/^(application\/(json|xml|javascript|x-javascript|sql|yaml|x-yaml|toml|x-sh)|image\/svg\+xml)$/.test(type)) return true;
+  const ext = String(file.name || "").split(".").pop().toLowerCase();
+  return /^(txt|md|markdown|csv|tsv|json|jsonl|xml|yaml|yml|toml|ini|cfg|conf|log|js|mjs|cjs|ts|tsx|jsx|css|html|htm|py|rb|go|rs|java|c|h|cpp|hpp|cs|php|sh|ps1|bat|sql|svg)$/.test(ext);
+}
+function readFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(reader.error || new Error("read failed"));
+    reader.readAsDataURL(file);
+  });
+}
+function dataUrlToBlob(dataUrl) {
+  const [head, body] = String(dataUrl).split(",");
+  const mime = (head.match(/data:([^;]+)/) || [])[1] || "application/octet-stream";
+  const bin = atob(body || "");
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type: mime });
+}
+function downloadBlob(name, blob) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = String(name).replace(/[\\/:*?"<>|]+/g, "_") || "agent-file";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+async function uploadFiles(list) {
+  const files = [...list];
+  if (!files.length) return;
+  $("files-msg").textContent = `Uploading ${files.length} file(s)...`;
+  let saved = 0;
+  for (const file of files) {
+    try {
+      const text = isTextLikeFile(file);
+      const content = text ? await file.text() : await readFileAsDataUrl(file);
+      const res = await send({
+        type: "save-file",
+        sessionId: "global",
+        file: {
+          name: file.name,
+          content,
+          contentType: file.type || (text ? "text/plain" : "application/octet-stream"),
+          tags: ["upload", "shared", text ? "text" : "binary"]
+        }
+      });
+      if (!res || !res.ok) throw new Error((res && res.error) || "save failed");
+      saved++;
+      showToast(`Uploaded ${file.name}`);
+    } catch (e) {
+      showToast(`Upload failed: ${file.name}`, "error");
+      $("files-msg").textContent = `Upload failed for ${file.name}: ${e.message}`;
+    }
+  }
+  await refreshFiles();
+  await refreshGlobalFiles();
+  $("files-msg").textContent = `Uploaded ${saved}/${files.length} file(s).`;
+}
+
+function downloadText(name, text, type) {
+  const blob = new Blob([text], { type: type || "text/plain" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = String(name).replace(/[\\/:*?"<>|]+/g, "_") || "agent-file.txt";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+async function fetchFile(name, sessionId = currentSessionId()) {
+  const res = await send({ type: "get-file", sessionId, name });
+  return res.file || null;
+}
+
+async function downloadFile(name, sessionId = currentSessionId()) {
+  const rec = await fetchFile(name, sessionId);
+  if (!rec) {
+    $("files-msg").textContent = "File not found: " + name;
+    return;
+  }
+  const content = rec.content || "";
+  if (content.startsWith("data:") && !String(rec.contentType || "").startsWith("text/")) downloadBlob(rec.name, dataUrlToBlob(content));
+  else downloadText(rec.name, content, rec.contentType || "text/plain");
+  showToast("Downloaded " + rec.name);
+}
+
+async function deleteFile(name) {
+  if (!confirm(`Delete "${name}"?`)) return;
+  await send({ type: "delete-file", sessionId: currentSessionId(), name });
+  await refreshFiles();
+  showToast("Deleted " + name);
+}
+
+function renderFiles(files) {
+  filesBody.innerHTML = "";
+  const count = $("files-count");
+  if (count) {
+    count.textContent = String(files.length);
+    count.classList.toggle("hot", files.length > 0);
+  }
+  if (!files.length) {
+    const empty = document.createElement("div");
+    empty.className = "skills-empty";
+    empty.textContent = "No files in this session yet. The agent creates them with save_file.";
+    filesBody.appendChild(empty);
+    return;
+  }
+  for (const f of files) {
+    const card = document.createElement("div");
+    card.className = "skill-card";
+    const head = document.createElement("div");
+    head.className = "skill-head";
+    const title = document.createElement("div");
+    title.className = "skill-title";
+    title.textContent = f.name;
+    title.title = `${f.name} · ${f.chars || 0} chars${f.tags && f.tags.length ? " · " + f.tags.join(", ") : ""}`;
+    const meta = document.createElement("div");
+    meta.className = "skills-group";
+    meta.textContent = `${f.chars || 0} chars · ${new Date(f.updatedAt || Date.now()).toLocaleString()}`;
+    const actions = document.createElement("div");
+    actions.className = "skill-actions";
+    for (const [label, fn, cls] of [
+      ["Edit", () => openFileEditor(f), "row-btn"],
+      ["Download", () => downloadFile(f.name), "row-btn"],
+      ["Delete", () => deleteFile(f.name), "row-btn danger"],
+    ]) {
+      const b = document.createElement("button");
+      b.className = cls;
+      b.textContent = label;
+      b.addEventListener("click", (e) => { e.stopPropagation(); fn(); });
+      actions.appendChild(b);
+    }
+    head.appendChild(title);
+    card.append(head, meta, actions);
+    filesBody.appendChild(card);
+  }
+}
+
+async function refreshFiles() {
+  try {
+    const res = await send({ type: "list-files", sessionId: currentSessionId() });
+    renderFiles(res.files || []);
+  } catch (e) {
+    $("files-msg").textContent = "Failed to load files: " + e.message;
+  }
+}
+
+function globalFileCard(f) {
+  const card = document.createElement("div");
+  card.className = "skill-card";
+  const head = document.createElement("div");
+  head.className = "skill-head";
+  const cb = document.createElement("input");
+  cb.type = "checkbox";
+  cb.style.width = "auto";
+  cb.checked = selectedGlobalFiles.has(f.name);
+  cb.addEventListener("change", () => {
+    if (cb.checked) selectedGlobalFiles.add(f.name);
+    else selectedGlobalFiles.delete(f.name);
+  });
+  const title = document.createElement("div");
+  title.className = "skill-title";
+  title.textContent = f.name;
+  head.append(cb, title);
+  const meta = document.createElement("div");
+  meta.className = "skills-group";
+  meta.textContent = `${f.chars || 0} chars · ${new Date(f.updatedAt || Date.now()).toLocaleString()}`;
+  const actions = document.createElement("div");
+  actions.className = "skill-actions";
+  const add = (label, fn, cls) => {
+    const b = document.createElement("button");
+    b.className = cls;
+    b.textContent = label;
+    b.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      try { await fn(); } catch (err) { showToast(err.message, "error"); }
+    });
+    actions.appendChild(b);
+  };
+  add("Download", () => downloadFile(f.name, "global"), "row-btn");
+  add("Delete", async () => {
+    if (!confirm(`Delete shared "${f.name}"?`)) return;
+    const res = await send({ type: "delete-file", sessionId: "global", name: f.name });
+    if (!res.ok) throw new Error(res.error || "delete failed");
+    selectedGlobalFiles.delete(f.name);
+    showToast("Deleted " + f.name);
+    await refreshGlobalFiles();
+    await refreshFiles();
+  }, "row-btn danger");
+  card.append(head, meta, actions);
+  return card;
+}
+
+function renderGlobalFiles(files) {
+  const body = $("global-files-body");
+  body.innerHTML = "";
+  const count = $("global-files-count");
+  if (count) count.textContent = String(files.length);
+  if (!files.length) {
+    const empty = document.createElement("div");
+    empty.className = "skills-empty";
+    empty.textContent = "No shared files yet.";
+    body.appendChild(empty);
+    return;
+  }
+  for (const f of files) body.appendChild(globalFileCard(f));
+}
+
+async function refreshGlobalFiles() {
+  try {
+    const res = await send({ type: "list-files", sessionId: "global" });
+    renderGlobalFiles(res.files || []);
+  } catch (e) {
+    $("files-msg").textContent = "Failed to load shared files: " + e.message;
+  }
+}
+
+async function deleteGlobalFiles(names) {
+  if (!names.length) {
+    showToast("No shared files selected", "error");
+    return;
+  }
+  if (!confirm(`Delete ${names.length} shared file(s)?`)) return;
+  for (const name of names) {
+    const res = await send({ type: "delete-file", sessionId: "global", name });
+    if (!res.ok) throw new Error(res.error || "delete failed: " + name);
+  }
+  selectedGlobalFiles.clear();
+  showToast(`Deleted ${names.length} shared file(s)`);
+  await refreshGlobalFiles();
+  await refreshFiles();
+}
+
+async function openFileEditor(file) {
+  editingFileName = file ? file.name : null;
+  $("file-name").value = file ? file.name : "";
+  $("file-content").value = "";
+  $("file-content").readOnly = false;
+  $("file-save").disabled = false;
+  $("file-msg").textContent = "";
+  fileEditor.hidden = false;
+  if (file) {
+    const rec = await fetchFile(file.name);
+    if (rec) {
+      const content = rec.content || "";
+      const binary = content.startsWith("data:") && !String(rec.contentType || "").startsWith("text/");
+      $("file-content").value = binary ? "" : content;
+      $("file-content").readOnly = binary;
+      $("file-save").disabled = binary;
+      if (binary) $("file-msg").textContent = `Binary file (${rec.contentType || "unknown type"}). Use Download to open it.`;
+    }
+  }
+  $("file-content").focus();
+}
+
+$("btn-files").addEventListener("click", async () => {
+  skillsPanel.hidden = true;
+  sessionSkillsPanel.hidden = true;
+  filesPanel.hidden = false;
+  $("files-msg").textContent = "";
+  fileEditor.hidden = true;
+  await refreshGlobalFiles();
+  await refreshFiles();
+});
+$("btn-close-files").addEventListener("click", () => {
+  filesPanel.hidden = true;
+  fileEditor.hidden = true;
+});
+$("btn-files-new").addEventListener("click", () => openFileEditor(null));
+$("btn-files-upload").addEventListener("click", () => $("file-upload").click());
+$("file-upload").addEventListener("change", async () => {
+  await uploadFiles($("file-upload").files);
+  $("file-upload").value = "";
+});
+$("global-delete-selected").addEventListener("click", () => deleteGlobalFiles([...selectedGlobalFiles]).catch((e) => showToast(e.message, "error")));
+$("global-delete-all").addEventListener("click", async () => {
+  const res = await send({ type: "list-files", sessionId: "global" });
+  await deleteGlobalFiles((res.files || []).map((f) => f.name)).catch((e) => showToast(e.message, "error"));
+});
+$("file-cancel").addEventListener("click", () => { fileEditor.hidden = true; });
+$("file-save").addEventListener("click", async () => {
+  const name = $("file-name").value.trim();
+  if (!name) {
+    $("file-msg").textContent = "Name is required";
+    return;
+  }
+  const res = await send({ type: "save-file", sessionId: "global", file: { name, content: $("file-content").value } });
+  if (res && res.ok) {
+    showToast((res.result && res.result.existed ? "Updated " : "Created ") + name);
+    await refreshFiles();
+    await refreshGlobalFiles();
+  } else {
+    showToast("Save failed", "error");
+    $("file-msg").textContent = "Save failed";
+  }
+});
+$("file-download").addEventListener("click", () => {
+  const name = $("file-name").value.trim() || "agent-file.txt";
+  downloadText(name, $("file-content").value);
+});
+
 chrome.runtime.onMessage.addListener(async (msg) => {
   if (!msg) return;
-  if (msg.type === "api-429-retry") {
-    showRetryBanner(msg.seconds);
+  if (msg.type === "api-retry" || msg.type === "api-429-retry") {
+    showRetryBanner(msg.seconds, msg.status || 429);
     return;
   }
   if (msg.type === "skills-changed") {
+    if (Date.now() > suppressSkillToastUntil) {
+      if (msg.action === "saved") showToast("Saved skill " + (msg.name || ""));
+      else if (msg.action === "deleted") showToast("Deleted skill " + (msg.name || ""));
+      else if (msg.action === "imported") showToast(`Imported ${msg.added || 0} new, ${msg.updated || 0} updated skill${(msg.added || 0) + (msg.updated || 0) === 1 ? "" : "s"}`);
+    }
     await refreshSkillCount();
     if (!skillsPanel.hidden) await refreshLibrary();
     if (!sessionSkillsPanel.hidden) await refreshSessionSkills();
+    if (!filesPanel.hidden) await refreshFiles();
+    return;
+  }
+  if (msg.type === "scheduled-changed") {
+    showToast("Saved scheduled event " + (msg.name || ""));
+    refreshScheduledBadge();
     return;
   }
   if (msg.type === "log" && !logsPanel.hidden) {
     renderLogs([...currentLogs, msg.entry]);
+    return;
+  }
+  if (msg.type === "files-changed") {
+    if (!msg.sessionId || msg.sessionId === currentId) {
+      showToast((msg.action === "deleted" ? "Deleted " : "Saved ") + (msg.name || "file"));
+      if (!filesPanel.hidden) await refreshFiles();
+    }
+    if (msg.sessionId === "global" && !filesPanel.hidden) await refreshGlobalFiles();
     return;
   }
   if (msg.sessionId !== currentId) return;

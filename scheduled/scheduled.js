@@ -11,6 +11,19 @@ function send(msg) {
 function escapeHtml(s) {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
+function showToast(text, kind) {
+  const wrap = document.getElementById("toast-wrap");
+  if (!wrap) return;
+  const t = document.createElement("div");
+  t.className = "toast" + (kind === "error" ? " err" : "");
+  t.setAttribute("role", "status");
+  t.textContent = String(text);
+  wrap.appendChild(t);
+  setTimeout(() => {
+    t.classList.add("out");
+    setTimeout(() => t.remove(), 300);
+  }, 4200);
+}
 function dtValue(ms) {
   if (!ms) return "";
   const d = new Date(Number(ms));
@@ -21,6 +34,8 @@ function dtValue(ms) {
 function fmt(ms) { return ms ? new Date(Number(ms)).toLocaleString() : "—"; }
 function num(v, fallback) { const n = Number(v); return Number.isFinite(n) ? n : fallback; }
 const eventsEl = document.getElementById("events");
+let runningSeen = null;
+const suppressRunningToast = new Set();
 
 function skillsText(ev) {
   const s = ev.skills;
@@ -33,6 +48,22 @@ function scheduleSummary(ev) {
 }
 function render(events) {
   eventsEl.innerHTML = "";
+  const runningCount = events.filter((ev) => ev.running).length;
+  const runningIds = new Set(events.filter((ev) => ev.running).map((ev) => ev.id));
+  if (runningSeen) {
+    for (const ev of events) {
+      if (ev.running && !runningSeen.has(ev.id) && !suppressRunningToast.has(ev.id)) {
+        showToast("Scheduled event running: " + (ev.title || "task"));
+      }
+    }
+  }
+  runningSeen = runningIds;
+  suppressRunningToast.clear();
+  const summaryBadge = document.getElementById("running-summary");
+  if (summaryBadge) {
+    summaryBadge.style.display = runningCount ? "inline-block" : "none";
+    summaryBadge.textContent = runningCount + " running";
+  }
   if (!events.length) {
     const e = document.createElement("div");
     e.className = "empty";
@@ -42,12 +73,12 @@ function render(events) {
   }
   for (const ev of events) {
     const card = document.createElement("details");
-    card.className = "card";
+    card.className = "card" + (ev.running ? " running" : "");
     card.dataset.id = ev.id;
     card.innerHTML = `
       <summary>
         <strong>${escapeHtml(ev.title || "Scheduled task")}</strong>
-        <span class="meta">${escapeHtml(scheduleSummary(ev))} · next ${fmt(ev.nextRunAt)} · ${ev.enabled ? "enabled" : "disabled"}</span>
+        <span class="meta">${ev.running ? '<span class="badge-running">RUNNING</span> ' : ""}${escapeHtml(scheduleSummary(ev))} · next ${fmt(ev.nextRunAt)} · ${ev.enabled ? "enabled" : "disabled"}</span>
       </summary>
       <div class="grid">
         <div><label>Title</label><input class="f-title" value="${escapeHtml(ev.title || "")}" /></div>
@@ -70,38 +101,108 @@ function render(events) {
       </div>`;
     card.querySelector(".f-type").value = ev.type === "at" ? "at" : "every";
     card.querySelector(".save").addEventListener("click", () => saveCard(card));
-    card.querySelector(".run").addEventListener("click", async () => { await send({ type: "scheduled-run", id: ev.id }); await load(); });
-    card.querySelector(".toggle").addEventListener("click", async () => { await send({ type: "scheduled-set-enabled", id: ev.id, enabled: !ev.enabled }); await load(); });
+    card.querySelector(".run").addEventListener("click", async () => {
+      try {
+        const res = await send({ type: "scheduled-run", id: ev.id });
+        if (!res || res.ok === false) throw new Error((res && res.error) || "Run failed");
+        suppressRunningToast.add(ev.id);
+        showToast("Started scheduled event");
+        await load();
+      } catch (e) {
+        showToast("Could not start event: " + e.message, "error");
+      }
+    });
+    card.querySelector(".toggle").addEventListener("click", async () => {
+      try {
+        await setLocalEnabled(ev.id, !ev.enabled);
+        showToast(ev.enabled ? "Disabled scheduled event" : "Enabled scheduled event");
+        await load();
+      } catch (e) {
+        showToast("Could not update event: " + e.message, "error");
+      }
+    });
     card.querySelector(".del").addEventListener("click", async () => {
-      card.remove();
-      try { await send({ type: "scheduled-delete", id: ev.id }); } catch (e) {}
-      await load();
+      try {
+        await deleteLocalEvent(ev.id);
+        card.remove();
+        showToast("Removed scheduled event");
+        await load();
+      } catch (e) {
+        showToast("Could not remove event: " + e.message, "error");
+      }
     });
     eventsEl.appendChild(card);
   }
 }
 async function saveCard(card) {
-  const id = card.dataset.id;
-  const type = card.querySelector(".f-type").value;
-  const whenStr = card.querySelector(".f-when").value;
-  const when = whenStr ? new Date(whenStr).getTime() : null;
-  await send({
-    type: "scheduled-upsert",
-    id,
-    title: card.querySelector(".f-title").value,
-    instructions: card.querySelector(".f-instructions").value,
-    type,
-    intervalMinutes: Math.max(1, num(card.querySelector(".f-interval").value, 5)),
-    when,
-    enabled: card.querySelector(".f-enabled").checked,
-    scheduleText: card.querySelector(".f-schedule-text").value,
-    skills: (card.querySelector(".f-skills").value.trim() === "" || card.querySelector(".f-skills").value.trim().toLowerCase() === "all") ? null : card.querySelector(".f-skills").value.split(",").map((x) => x.trim()).filter(Boolean)
-  });
-  await load();
+  try {
+    const type = card.querySelector(".f-type").value;
+    const whenStr = card.querySelector(".f-when").value;
+    await saveLocalEvent({
+      id: card.dataset.id,
+      title: card.querySelector(".f-title").value,
+      instructions: card.querySelector(".f-instructions").value,
+      type,
+      intervalMinutes: Math.max(1, num(card.querySelector(".f-interval").value, 5)),
+      when: whenStr ? new Date(whenStr).getTime() : null,
+      enabled: card.querySelector(".f-enabled").checked,
+      scheduleText: card.querySelector(".f-schedule-text").value,
+      skills: (card.querySelector(".f-skills").value.trim() === "" || card.querySelector(".f-skills").value.trim().toLowerCase() === "all") ? null : card.querySelector(".f-skills").value.split(",").map((x) => x.trim()).filter(Boolean)
+    });
+    showToast("Saved scheduled event");
+    await load();
+  } catch (e) {
+    showToast("Save failed: " + e.message, "error");
+  }
 }
 async function readLocalEvents() {
   const got = await chrome.storage.local.get("cca_scheduled_v1");
   return Array.isArray(got["cca_scheduled_v1"]) ? got["cca_scheduled_v1"] : [];
+}
+async function writeLocalEvents(events) {
+  await chrome.storage.local.set({ cca_scheduled_v1: events });
+}
+async function saveLocalEvent(patch) {
+  const events = await readLocalEvents();
+  const now = Date.now();
+  const idx = patch.id ? events.findIndex((e) => e.id === patch.id) : -1;
+  const prev = idx >= 0 ? events[idx] : {};
+  const type = patch.type === "at" ? "at" : "every";
+  const intervalMinutes = Math.max(1, Number(patch.intervalMinutes) || 5);
+  const when = type === "at" ? (patch.when || prev.when || now + intervalMinutes * 60000) : null;
+  const intervalChanged = Number(prev.intervalMinutes) !== intervalMinutes;
+  const event = {
+    ...prev,
+    ...patch,
+    id: patch.id || prev.id || ("sched_" + now.toString(36) + "_" + Math.random().toString(36).slice(2, 7)),
+    type,
+    intervalMinutes,
+    when,
+    nextRunAt: type === "at" ? when : (intervalChanged || !prev.nextRunAt ? now + intervalMinutes * 60000 : prev.nextRunAt),
+    enabled: patch.enabled ?? prev.enabled ?? true,
+    skills: patch.skills === undefined ? (prev.skills ?? null) : patch.skills,
+    createdAt: prev.createdAt || now,
+    updatedAt: now,
+    lastRunAt: prev.lastRunAt ?? null,
+    runCount: prev.runCount ?? 0
+  };
+  if (idx >= 0) events[idx] = event; else events.unshift(event);
+  await writeLocalEvents(events);
+  return event;
+}
+async function setLocalEnabled(id, enabled) {
+  const events = await readLocalEvents();
+  const idx = events.findIndex((e) => e.id === id);
+  if (idx < 0) throw new Error("event not found");
+  events[idx] = { ...events[idx], enabled: !!enabled, updatedAt: Date.now() };
+  await writeLocalEvents(events);
+  return events[idx];
+}
+async function deleteLocalEvent(id) {
+  const events = await readLocalEvents();
+  const next = events.filter((e) => e.id !== id);
+  if (next.length === events.length) throw new Error("event not found");
+  await writeLocalEvents(next);
 }
 async function load() {
   try {
@@ -117,19 +218,37 @@ document.getElementById("new-event").addEventListener("submit", async (e) => {
   e.preventDefault();
   const type = document.getElementById("new-type").value;
   const whenStr = document.getElementById("new-when").value;
-  await send({
-    type: "scheduled-upsert",
-    title: document.getElementById("new-title").value,
-    instructions: document.getElementById("new-instructions").value,
-    type,
-    intervalMinutes: Math.max(1, num(document.getElementById("new-interval").value, 5)),
-    when: whenStr ? new Date(whenStr).getTime() : null,
-    scheduleText: document.getElementById("new-schedule-text").value,
-    skills: (document.getElementById("new-skills").value.trim() === "" || document.getElementById("new-skills").value.trim().toLowerCase() === "all") ? null : document.getElementById("new-skills").value.split(",").map((x) => x.trim()).filter(Boolean),
-    enabled: true
-  });
-  document.getElementById("new-event").reset();
-  await load();
+  try {
+    await saveLocalEvent({
+      title: document.getElementById("new-title").value,
+      instructions: document.getElementById("new-instructions").value,
+      type,
+      intervalMinutes: Math.max(1, num(document.getElementById("new-interval").value, 5)),
+      when: whenStr ? new Date(whenStr).getTime() : null,
+      scheduleText: document.getElementById("new-schedule-text").value,
+      skills: (document.getElementById("new-skills").value.trim() === "" || document.getElementById("new-skills").value.trim().toLowerCase() === "all") ? null : document.getElementById("new-skills").value.split(",").map((x) => x.trim()).filter(Boolean),
+      enabled: true
+    });
+    document.getElementById("new-event").reset();
+    showToast("Created scheduled event");
+    await load();
+  } catch (err) {
+    showToast("Could not create event: " + err.message, "error");
+  }
 });
 document.getElementById("refresh").addEventListener("click", load);
+chrome.runtime.onMessage.addListener((msg) => {
+  if (!msg) return;
+  if (msg.type === "scheduled-changed") {
+    showToast("Saved scheduled event " + (msg.name || ""));
+    load().catch(() => {});
+  } else if (msg.type === "files-changed") {
+    showToast((msg.action === "deleted" ? "Deleted " : "Saved ") + (msg.name || "file"));
+  }
+});
+setInterval(() => {
+  if (document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return;
+  if (eventsEl.querySelector("details[open]")) return;
+  load().catch(() => {});
+}, 5000);
 load().catch((e) => { eventsEl.textContent = "Failed to load scheduled events: " + e.message; });

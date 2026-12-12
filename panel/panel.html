@@ -13,6 +13,7 @@
       <button id="btn-collapse" title="Toggle tool collapse">Collapse</button>
       <button id="btn-logs" title="Diagnostics">Logs</button>
       <button id="btn-skills" title="Saved skills">Skills</button>
+      <button id="btn-files" title="Session files">Files</button>
       <button id="btn-scheduled" title="Scheduled events">Scheduled</button>
       <button id="btn-new" title="New session">+ New</button>
       <button id="btn-options" title="Settings">Settings</button>
@@ -31,7 +32,7 @@
   </div>
 
   <div id="status" class="status idle"><span id="status-dot"></span><span id="status-text">Ready</span><span id="status-dots" class="dots" hidden><i></i><i></i><i></i></span></div>
-  <div id="retry-banner" class="retry-banner" hidden>Rate limited (429) — retrying in <span id="retry-seconds">0</span>s…</div>
+  <div id="retry-banner" class="retry-banner" hidden><span id="retry-label">Service busy</span> (<span id="retry-status">503</span>) — retrying in <span id="retry-seconds">0</span>s…</div>
 
   <div id="stream-wrap">
     <main id="stream" aria-live="polite"></main>
@@ -94,6 +95,46 @@
     </div>
     <div id="session-skills-body"></div>
   </div>
+
+  <div id="files-panel" hidden>
+    <div class="logs-head">
+      <span>Session Files <span id="files-count" class="skill-count">0</span></span>
+      <span>
+        <button id="btn-files-new">+ New</button>
+        <button id="btn-files-upload">Upload</button>
+        <button id="btn-close-files">Close</button>
+      </span>
+    </div>
+    <input id="file-upload" type="file" multiple hidden />
+    <div class="skills-hint">
+      Files saved by the agent for this session. They persist across runs, including scheduled events that reuse this session.
+    </div>
+    <div id="files-msg" class="skills-msg"></div>
+    <div class="skills-group">Shared files <span id="global-files-count" class="skill-count">0</span></div>
+    <div class="skills-editor-actions">
+      <button id="global-delete-selected" class="danger">Delete selected</button>
+      <button id="global-delete-all" class="danger">Delete all</button>
+    </div>
+    <div id="global-files-body"></div>
+    <div class="skills-group">This session</div>
+    <div id="files-body"></div>
+    <div id="file-editor" hidden>
+      <div class="skills-editor-row">
+        <input id="file-name" placeholder="file name, e.g. seen_emails.json" />
+      </div>
+      <div class="skills-editor-row">
+        <textarea id="file-content" rows="14" placeholder="File contents…"></textarea>
+      </div>
+      <div class="skills-editor-actions">
+        <button id="file-save" class="primary">Save file</button>
+        <button id="file-download">Download</button>
+        <button id="file-cancel">Cancel</button>
+        <span id="file-msg" class="hint"></span>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-wrap" aria-live="polite"></div>
 
   <div id="composer">
     <div id="context-hint" class="hint"></div>
