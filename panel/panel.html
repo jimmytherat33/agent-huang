@@ -12,6 +12,7 @@
     <div class="header-actions">
       <button id="btn-collapse" title="Toggle tool collapse">Collapse</button>
       <button id="btn-logs" title="Diagnostics">Logs</button>
+      <button id="btn-actions" title="Quick actions">Actions</button>
       <button id="btn-skills" title="Saved skills">Skills</button>
       <button id="btn-files" title="Session files">Files</button>
       <button id="btn-scheduled" title="Scheduled events">Scheduled</button>
@@ -135,6 +136,34 @@
   </div>
 
   <div id="toast-wrap" aria-live="polite"></div>
+
+  <div id="actions-panel" hidden>
+    <div class="logs-head">
+      <span>Quick Actions <span id="actions-count" class="skill-count">0</span></span>
+      <span>
+        <button id="btn-actions-add">+ Add</button>
+        <button id="btn-close-actions">Close</button>
+      </span>
+    </div>
+    <div class="skills-hint">
+      Click an action to send its message immediately. Edit, delete, or add your own.
+    </div>
+    <div id="actions-msg" class="skills-msg"></div>
+    <div id="actions-body"></div>
+    <div id="action-editor" hidden>
+      <div class="skills-editor-row">
+        <input id="action-name" placeholder="Action name, e.g. Summarize page" />
+      </div>
+      <div class="skills-editor-row">
+        <textarea id="action-prompt" rows="6" placeholder="Message to send..."></textarea>
+      </div>
+      <div class="skills-editor-actions">
+        <button id="action-save" class="primary">Save action</button>
+        <button id="action-cancel">Cancel</button>
+        <span id="action-msg" class="hint"></span>
+      </div>
+    </div>
+  </div>
 
   <div id="composer">
     <div id="context-hint" class="hint"></div>

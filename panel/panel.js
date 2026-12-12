@@ -1443,3 +1443,167 @@ if (creditLink) {
     chrome.tabs.create({ url: creditLink.href });
   });
 }
+
+const ACTIONS_KEY = "cca_actions_v1";
+const DEFAULT_ACTIONS = [
+  { id: "default-summarize", name: "Summarize page", prompt: "Summarize this page in a few clear bullets." },
+  { id: "default-explain", name: "Explain page", prompt: "Explain what this page is about and what I can do here." },
+  { id: "default-action-items", name: "Action items", prompt: "Extract the action items and next steps from this page." },
+  { id: "default-links", name: "Important links", prompt: "List the important links on this page with their text and URLs." },
+  { id: "default-screenshot", name: "Screenshot + download", prompt: "Take a full-page screenshot of this page and download it as a PNG." },
+  { id: "default-translate", name: "Translate page", prompt: "Translate the main content of this page into English, keeping the structure." },
+];
+const actionsPanel = $("actions-panel");
+const actionsBody = $("actions-body");
+const actionEditor = $("action-editor");
+let actions = loadActions();
+let editingActionId = null;
+
+function loadActions() {
+  try {
+    const raw = localStorage.getItem(ACTIONS_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    if (Array.isArray(parsed)) return parsed.filter((a) => a && a.prompt).map((a) => ({ id: String(a.id || a.prompt), name: String(a.name || "Action"), prompt: String(a.prompt) }));
+  } catch (e) {}
+  return DEFAULT_ACTIONS.map((a) => ({ ...a }));
+}
+function persistActions() {
+  localStorage.setItem(ACTIONS_KEY, JSON.stringify(actions));
+}
+let draggingActionId = null;
+function renderActions() {
+  actionsBody.innerHTML = "";
+  $("actions-count").textContent = String(actions.length);
+  if (!actions.length) {
+    const empty = document.createElement("div");
+    empty.className = "skills-empty";
+    empty.textContent = "No actions yet. Add one with + Add.";
+    actionsBody.appendChild(empty);
+    return;
+  }
+  for (const action of actions) {
+    const card = document.createElement("div");
+    card.className = "skill-card action-card";
+    card.draggable = true;
+    card.dataset.id = action.id;
+    const head = document.createElement("div");
+    head.className = "skill-head";
+    const drag = document.createElement("span");
+    drag.className = "action-drag";
+    drag.textContent = "≡";
+    drag.title = "Drag to reorder";
+    drag.addEventListener("click", (e) => e.stopPropagation());
+    const title = document.createElement("div");
+    title.className = "skill-title";
+    title.textContent = action.name;
+    title.title = action.prompt;
+    head.append(drag, title);
+    const row = document.createElement("div");
+    row.className = "skill-actions";
+    const addBtn = (label, fn, cls) => {
+      const b = document.createElement("button");
+      b.className = cls;
+      b.textContent = label;
+      b.addEventListener("click", async (e) => {
+        e.stopPropagation();
+        try { await fn(); } catch (err) { showToast(err.message, "error"); }
+      });
+      row.appendChild(b);
+    };
+    addBtn("Send", () => sendAction(action), "row-btn");
+    addBtn("Edit", () => openActionEditor(action), "row-btn");
+    addBtn("Del", async () => {
+      if (!confirm(`Delete action "${action.name}"?`)) return;
+      actions = actions.filter((a) => a.id !== action.id);
+      persistActions();
+      renderActions();
+      showToast("Deleted action " + action.name);
+    }, "row-btn danger");
+    card.append(head, row);
+    card.addEventListener("click", () => sendAction(action));
+    card.addEventListener("dragstart", (e) => {
+      if (e.target.closest("button")) { e.preventDefault(); return; }
+      draggingActionId = action.id;
+      card.classList.add("dragging");
+      e.dataTransfer.effectAllowed = "move";
+      try { e.dataTransfer.setData("text/plain", action.id); } catch (err) {}
+    });
+    card.addEventListener("dragend", () => {
+      draggingActionId = null;
+      card.classList.remove("dragging");
+      actionsBody.querySelectorAll(".drag-over").forEach((el) => el.classList.remove("drag-over"));
+    });
+    card.addEventListener("dragover", (e) => {
+      if (!draggingActionId || draggingActionId === action.id) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "move";
+      card.classList.add("drag-over");
+    });
+    card.addEventListener("dragleave", () => card.classList.remove("drag-over"));
+    card.addEventListener("drop", (e) => {
+      e.preventDefault();
+      card.classList.remove("drag-over");
+      if (!draggingActionId || draggingActionId === action.id) return;
+      const from = actions.findIndex((a) => a.id === draggingActionId);
+      const to = actions.findIndex((a) => a.id === action.id);
+      if (from < 0 || to < 0) return;
+      const [moved] = actions.splice(from, 1);
+      actions.splice(to, 0, moved);
+      draggingActionId = null;
+      persistActions();
+      renderActions();
+    });
+    actionsBody.appendChild(card);
+  }
+}
+function openActionEditor(action) {
+  editingActionId = action ? action.id : null;
+  $("action-name").value = action ? action.name : "";
+  $("action-prompt").value = action ? action.prompt : "";
+  $("action-msg").textContent = "";
+  actionEditor.hidden = false;
+  $("action-prompt").focus();
+}
+function closeActionEditor() {
+  editingActionId = null;
+  actionEditor.hidden = true;
+}
+async function sendAction(action) {
+  actionsPanel.hidden = true;
+  input.value = action.prompt;
+  showToast("Sent: " + action.name);
+  await submit();
+}
+$("btn-actions").addEventListener("click", () => {
+  actionsPanel.hidden = false;
+  skillsPanel.hidden = true;
+  sessionSkillsPanel.hidden = true;
+  filesPanel.hidden = true;
+  renderActions();
+});
+$("btn-close-actions").addEventListener("click", () => { actionsPanel.hidden = true; });
+$("btn-actions-add").addEventListener("click", () => openActionEditor(null));
+$("action-cancel").addEventListener("click", closeActionEditor);
+$("action-save").addEventListener("click", () => {
+  const promptText = $("action-prompt").value.trim();
+  const name = $("action-name").value.trim() || promptText.slice(0, 40) || "Action";
+  if (!promptText) {
+    $("action-msg").textContent = "The message is required";
+    return;
+  }
+  if (editingActionId) {
+    const existing = actions.find((a) => a.id === editingActionId);
+    if (existing) { existing.name = name; existing.prompt = promptText; }
+    showToast("Updated action " + name);
+  } else {
+    actions.push({ id: "a_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7), name, prompt: promptText });
+    showToast("Added action " + name);
+  }
+  persistActions();
+  closeActionEditor();
+  renderActions();
+});
+for (const id of ["btn-skills", "btn-skills-open", "btn-files", "btn-logs"]) {
+  const b = $(id);
+  if (b) b.addEventListener("click", () => { actionsPanel.hidden = true; });
+}

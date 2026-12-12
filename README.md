@@ -19,7 +19,7 @@ You are not locked to NVIDIA. Agent Huang speaks the OpenAI-compatible API, so y
 
 ## Download
 
-Get the latest build: **[agent-huang.zip](https://github.com/jimmytherat33/agent-huang/releases/download/v0.5.2/agent-huang.zip)** (~4 MB)
+Get the latest build: **[agent-huang.zip](https://github.com/jimmytherat33/agent-huang/releases/download/v0.5.4/agent-huang.zip)** (~4 MB)
 
 ## Install
 
@@ -67,6 +67,22 @@ Skills are reusable instructions for repeatable flows: posting to a forum, passi
 - Import and export the skill library as JSON.
 - Enable skills per session so the agent only loads what it needs.
 - Skills can be scheduled with an event, or the agent can save/update one from chat.
+
+## Quick Actions
+
+Quick Actions are one-click messages. Open **Actions** in the header and click any action to send it immediately.
+
+![Quick actions list](quickaction1.png)
+
+- Defaults include **Summarize page**, **Explain page**, **Action items**, **Important links**, **Screenshot + download**, and **Translate page**.
+- Use **+ Add** to create your own action with a name and the full message it should send.
+- Use **Edit** to change an action and **Del** to remove it. The editor shows the complete message.
+- Drag the `≡` handle to reorder actions.
+- Actions are stored locally and shared across sessions.
+
+![Adding and editing a quick action](quickaction2.png)
+
+![Reordering quick actions](quickaction3.png)
 
 ## Shared files and uploads
 
