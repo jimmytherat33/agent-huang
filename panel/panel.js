@@ -1579,6 +1579,7 @@ $("btn-actions").addEventListener("click", () => {
   skillsPanel.hidden = true;
   sessionSkillsPanel.hidden = true;
   filesPanel.hidden = true;
+  scriptsPanel.hidden = true;
   renderActions();
 });
 $("btn-close-actions").addEventListener("click", () => { actionsPanel.hidden = true; });
@@ -1607,3 +1608,309 @@ for (const id of ["btn-skills", "btn-skills-open", "btn-files", "btn-logs"]) {
   const b = $(id);
   if (b) b.addEventListener("click", () => { actionsPanel.hidden = true; });
 }
+
+const scriptsPanel = $("scripts-panel");
+const scriptsBody = $("scripts-body");
+const scriptEditor = $("script-editor");
+let userScripts = [];
+let editingScriptId = null;
+let scriptsAvailable = false;
+
+function showScriptError(text) {
+  const box = $("script-error-box");
+  if (!box) return;
+  box.hidden = false;
+  $("script-error").textContent = String(text || "Unknown error");
+}
+function clearScriptError() {
+  const box = $("script-error-box");
+  if (box) box.hidden = true;
+  const pre = $("script-error");
+  if (pre) pre.textContent = "";
+}
+$("script-error-copy").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText($("script-error").textContent || "");
+    showToast("Error copied");
+  } catch (e) {
+    showToast("Clipboard blocked", "error");
+  }
+});
+
+async function loadScripts() {
+  try {
+    const res = await send({ type: "list-scripts" });
+    userScripts = res.scripts || [];
+    scriptsAvailable = !!res.available;
+    let warning = "";
+    if (scriptsAvailable) {
+      const status = await send({ type: "scripts-status" }).catch((e) => ({ ok: false, error: e.message }));
+      if (status && status.ok === false) {
+        scriptsAvailable = false;
+        warning = status.error || "User scripts are not enabled.";
+      }
+    } else {
+      warning = "User scripts are not enabled. Open chrome://extensions → Agent Huang → Details and turn on Allow User Scripts, then click Sync.";
+    }
+    const scriptsMsg = $("scripts-msg");
+    scriptsMsg.className = "skills-msg" + (warning ? " warn" : "");
+    scriptsMsg.textContent = warning;
+    renderScripts();
+  } catch (e) {
+    const scriptsMsg = $("scripts-msg");
+    scriptsMsg.className = "skills-msg warn";
+    scriptsMsg.textContent = "Failed to load scripts: " + e.message;
+  }
+}
+
+function renderScripts() {
+  scriptsBody.innerHTML = "";
+  $("scripts-count").textContent = String(userScripts.length);
+  if (!userScripts.length) {
+    const empty = document.createElement("div");
+    empty.className = "skills-empty";
+    empty.textContent = "No user scripts yet. Click + New and paste a Tampermonkey script.";
+    scriptsBody.appendChild(empty);
+    return;
+  }
+  for (const s of userScripts) {
+    const card = document.createElement("div");
+    card.className = "skill-card";
+    const head = document.createElement("div");
+    head.className = "skill-head";
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.className = "skill-toggle";
+    cb.checked = !!s.enabled;
+    cb.title = "Enable or disable";
+    cb.addEventListener("click", (e) => e.stopPropagation());
+    cb.addEventListener("change", async () => {
+      try {
+        const res = await send({ type: "set-script-enabled", id: s.id, enabled: cb.checked });
+        if (res.sync && res.sync.ok === false) showToast(res.sync.error, "error");
+        else showToast((cb.checked ? "Enabled " : "Disabled ") + s.name);
+        await loadScripts();
+      } catch (e) { showToast(e.message, "error"); }
+    });
+    const title = document.createElement("div");
+    title.className = "skill-title";
+    title.textContent = s.name || "User script";
+    title.title = (s.matches || []).join("\n");
+    head.append(cb, title);
+    const meta = document.createElement("div");
+    meta.className = "skills-group";
+    meta.textContent = `${(s.matches || ["<all_urls>"]).join(", ")} · ${s.world || "MAIN"} · ${s.runAt || "document_idle"}${s.allFrames ? " · all frames" : ""}`;
+    const row = document.createElement("div");
+    row.className = "skill-actions";
+    const addBtn = (label, fn, cls) => {
+      const b = document.createElement("button");
+      b.className = cls;
+      b.textContent = label;
+      b.addEventListener("click", async (e) => {
+        e.stopPropagation();
+        try { await fn(); } catch (err) { showToast(err.message, "error"); }
+      });
+      row.appendChild(b);
+    };
+    addBtn("Edit", () => openScriptEditor(s), "row-btn");
+    addBtn("Export", () => exportUserScript(s), "row-btn");
+    addBtn("Del", async () => {
+      if (!confirm(`Delete script "${s.name}"?`)) return;
+      const res = await send({ type: "delete-script", id: s.id });
+      if (res.sync && res.sync.ok === false) showToast(res.sync.error, "error");
+      else showToast("Deleted script " + s.name);
+      await loadScripts();
+    }, "row-btn danger");
+    card.append(head, meta, row);
+    scriptsBody.appendChild(card);
+  }
+}
+
+function parseUserScript(text) {
+  const meta = { name: "", version: "", description: "", matches: [], excludeMatches: [], grants: [], requires: [], runAt: "document_idle", noframes: false };
+  const block = String(text).match(/\/\/\s*==UserScript==([\s\S]*?)\/\/\s*==\/UserScript==/);
+  if (!block) return { meta, code: String(text), hasMeta: false };
+  for (const line of block[1].split(/\r?\n/)) {
+    const m = line.match(/^\s*\/\/\s*@(\S+)\s*(.*)$/);
+    if (!m) continue;
+    const key = m[1].toLowerCase();
+    const val = m[2].trim();
+    if (!val) continue;
+    if (key === "name") meta.name = val;
+    else if (key === "version") meta.version = val;
+    else if (key === "description") meta.description = val;
+    else if (key === "match") meta.matches.push(val);
+    else if (key === "include" && /^https?:\/\//i.test(val)) meta.matches.push(val);
+    else if (key === "exclude") meta.excludeMatches.push(val);
+    else if (key === "grant") meta.grants.push(val);
+    else if (key === "require") meta.requires.push(val);
+    else if (key === "noframes") meta.noframes = true;
+    else if (key === "run-at") meta.runAt = val === "document-start" ? "document_start" : (val === "document-end" ? "document_end" : "document_idle");
+  }
+  return { meta, code: String(text).slice(block.index + block[0].length), hasMeta: true };
+}
+
+function buildGmShim(meta) {
+  const prefix = "gm:" + String(meta.name || "script").replace(/[^\w.-]+/g, "_") + ":";
+  const info = { script: { name: meta.name || "User script", version: meta.version || "", description: meta.description || "" }, scriptHandler: "Agent Huang" };
+  return `(function(){
+  const PREFIX = ${JSON.stringify(prefix)};
+  window.GM_info = ${JSON.stringify(info)};
+  window.unsafeWindow = window;
+  window.GM_getValue = (k, d) => { try { const v = localStorage.getItem(PREFIX + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
+  window.GM_setValue = (k, v) => { try { localStorage.setItem(PREFIX + k, JSON.stringify(v)); } catch (e) {} };
+  window.GM_deleteValue = (k) => { try { localStorage.removeItem(PREFIX + k); } catch (e) {} };
+  window.GM_listValues = () => { const out = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(PREFIX)) out.push(k.slice(PREFIX.length)); } return out; };
+  window.GM_addStyle = (css) => { const s = document.createElement("style"); s.textContent = css; (document.head || document.documentElement).appendChild(s); return s; };
+  window.GM_setClipboard = (text) => navigator.clipboard.writeText(String(text));
+  window.GM_log = (...a) => console.log(...a);
+  window.GM_notification = (text, title) => { try { new Notification(title || "Agent Huang", { body: String(text) }); } catch (e) {} };
+  window.GM_openInTab = (url) => window.open(url, "_blank");
+  window.GM_registerMenuCommand = () => 1;
+  window.GM_unregisterMenuCommand = () => {};
+  window.GM_xmlhttpRequest = (opts) => {
+    const controller = new AbortController();
+    fetch(opts.url, { method: opts.method || "GET", headers: opts.headers || {}, body: opts.data, signal: controller.signal })
+      .then(async (r) => { const text = await r.text(); if (opts.onload) opts.onload({ status: r.status, statusText: r.statusText, responseText: text, finalUrl: r.url }); })
+      .catch((e) => { if (opts.onerror) opts.onerror(e); });
+    return { abort: () => controller.abort() };
+  };
+})();\n`;
+}
+
+function tampermonkeyText(s) {
+  const matches = (s.matches && s.matches.length ? s.matches : ["<all_urls>"]).map((m) => m === "<all_urls>" ? "*://*/*" : m);
+  const lines = ["// ==UserScript=="];
+  lines.push("// @name         " + (s.name || "User script"));
+  lines.push("// @namespace    agent-huang");
+  lines.push("// @version      1.0.0");
+  lines.push("// @description  Managed by Agent Huang");
+  for (const m of matches) lines.push("// @match        " + m);
+  for (const m of (s.excludeMatches || [])) lines.push("// @exclude      " + m);
+  lines.push("// @grant        " + (s.world === "ISOLATED" ? "GM_setValue" : "none"));
+  lines.push("// @run-at       " + (s.runAt === "document_start" ? "document-start" : (s.runAt === "document_end" ? "document-end" : "document-idle")));
+  if (s.allFrames === false) lines.push("// @noframes");
+  lines.push("// ==/UserScript==");
+  lines.push("");
+  lines.push(s.code || "");
+  return lines.join("\n");
+}
+function exportUserScript(s) {
+  const name = String(s.name || "user-script").replace(/[\\/:*?"<>|]+/g, "_");
+  downloadText(name + ".user.js", tampermonkeyText(s), "text/javascript");
+  showToast("Exported " + (s.name || "script"));
+}
+
+function openScriptEditor(s) {
+  editingScriptId = s ? s.id : null;
+  $("script-source").value = s ? tampermonkeyText(s) : [
+    "// ==UserScript==",
+    "// @name         My script",
+    "// @match        https://example.com/*",
+    "// @grant        none",
+    "// @run-at       document-idle",
+    "// ==/UserScript==",
+    "",
+    "// your code"
+  ].join("\n");
+  $("script-msg").textContent = "";
+  clearScriptError();
+  scriptEditor.hidden = false;
+  $("script-source").focus();
+}
+function closeScriptEditor() {
+  editingScriptId = null;
+  scriptEditor.hidden = true;
+}
+
+$("btn-scripts").addEventListener("click", async () => {
+  scriptsPanel.hidden = false;
+  actionsPanel.hidden = true;
+  skillsPanel.hidden = true;
+  sessionSkillsPanel.hidden = true;
+  filesPanel.hidden = true;
+  await loadScripts();
+});
+$("btn-close-scripts").addEventListener("click", () => { scriptsPanel.hidden = true; });
+$("btn-scripts-add").addEventListener("click", () => openScriptEditor(null));
+$("script-cancel").addEventListener("click", closeScriptEditor);
+$("btn-scripts-sync").addEventListener("click", async () => {
+  try {
+    const res = await send({ type: "sync-scripts" });
+    if (res.ok) showToast(`Synced ${res.count || 0} script(s)`);
+    else showToast(res.error || "Sync failed", "error");
+  } catch (e) { showToast(e.message, "error"); }
+});
+$("script-save").addEventListener("click", async () => {
+  clearScriptError();
+  const source = $("script-source").value;
+  const { meta, code } = parseUserScript(source);
+  if (!code.trim()) {
+    $("script-msg").textContent = "The script code is required";
+    showScriptError("The script code is required");
+    return;
+  }
+  const notes = [];
+  let prefix = "";
+  for (const url of meta.requires) {
+    try {
+      const r = await fetch(url, { credentials: "omit" });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      prefix += `\n// ---- @require ${url} ----\n` + await r.text() + "\n";
+    } catch (e) {
+      notes.push(`Could not load @require ${url}: ${e.message}`);
+    }
+  }
+  const world = meta.grants.length && !meta.grants.includes("none") ? "ISOLATED" : "MAIN";
+  try {
+    const res = await send({
+      type: "save-script",
+      script: {
+        id: editingScriptId,
+        name: meta.name || "User script",
+        code: buildGmShim(meta) + prefix + code,
+        matches: meta.matches.length ? meta.matches : ["<all_urls>"],
+        excludeMatches: meta.excludeMatches,
+        allFrames: !meta.noframes,
+        world,
+        runAt: meta.runAt
+      }
+    });
+    if (res.sync && res.sync.ok === false) {
+      $("script-msg").textContent = res.sync.error;
+      showScriptError(res.sync.error);
+      showToast(res.sync.error, "error");
+    } else {
+      showToast((editingScriptId ? "Updated " : "Created ") + "script " + (meta.name || ""));
+      closeScriptEditor();
+    }
+    if (notes.length) showScriptError(notes.join("\n"));
+    await loadScripts();
+  } catch (e) {
+    $("script-msg").textContent = "Save failed: " + e.message;
+    showScriptError("Save failed: " + e.message);
+    showToast("Save failed: " + e.message, "error");
+  }
+});
+for (const id of ["btn-actions", "btn-skills", "btn-skills-open", "btn-files", "btn-logs"]) {
+  const b = $(id);
+  if (b) b.addEventListener("click", () => { scriptsPanel.hidden = true; });
+}
+async function refreshUserScriptsWarning() {
+  const el = $("userscripts-warning");
+  if (!el) return;
+  try {
+    const res = await send({ type: "scripts-status" });
+    if (res && res.ok) {
+      el.hidden = true;
+      el.textContent = "";
+    } else {
+      el.hidden = false;
+      el.textContent = "User Scripts disabled: " + ((res && res.error) || "enable Allow User Scripts in chrome://extensions → Agent Huang → Details.");
+    }
+  } catch (e) {
+    el.hidden = true;
+  }
+}
+refreshUserScriptsWarning();
+setInterval(refreshUserScriptsWarning, 15000);

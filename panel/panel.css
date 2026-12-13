@@ -293,3 +293,22 @@ textarea:focus { outline: none; border-color: var(--accent); }
 .action-drag { color: var(--muted); cursor: grab; font-size: 15px; user-select: none; flex: none; }
 .action-card.dragging { opacity: .45; }
 .action-card.drag-over { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+#scripts-panel { position: fixed; inset: 38px 0 0 0; background: #070b16; z-index: 23; display: flex; flex-direction: column; }
+#scripts-panel[hidden] { display: none; }
+#scripts-body { flex: 1; overflow: auto; padding: 10px 12px; }
+#script-editor { border-top: 1px solid var(--line); padding: 10px 12px; background: #0a0f1e; }
+#script-editor[hidden] { display: none; }
+.script-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 6px 0; font-size: 11px; color: #9fb0d8; }
+.script-row select { width: auto; }
+.script-check { display: flex; align-items: center; gap: 5px; margin: 0; }
+.script-check input { width: auto; }
+.skills-msg.warn { color: #ffb4b4; border: 1px solid var(--danger); background: #2a0b0e; border-radius: 6px; padding: 7px 9px; margin: 8px 12px; font-weight: 600; }
+.userscripts-warning { margin: 6px 12px 0; padding: 7px 10px; border: 1px solid var(--danger); border-radius: 6px; background: #2a0b0e; color: #ffb4b4; font-size: 11px; font-weight: 600; }
+.userscripts-warning[hidden] { display: none; }
+#script-paste-editor { border-top: 1px solid var(--line); padding: 10px 12px; background: #0a0f1e; }
+#script-paste-editor[hidden] { display: none; }
+.script-error { white-space: pre-wrap; word-break: break-word; max-height: 180px; overflow: auto; background: #2a0b0e; border: 1px solid var(--danger); color: #ffb4b4; padding: 8px; border-radius: 6px; font: 11px/1.5 ui-monospace, Consolas, monospace; margin: 8px 12px 0; }
+.script-error-head { display: flex; align-items: center; justify-content: space-between; margin: 8px 12px 0; color: #ffb4b4; font-size: 11px; font-weight: 700; }
+.copy-icon { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 22px; padding: 0; background: #2a0b0e; color: #ffb4b4; border: 1px solid var(--danger); border-radius: 5px; cursor: pointer; }
+.copy-icon:hover { background: #3a1014; }
+.script-error { margin: 4px 12px 8px; }

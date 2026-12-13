@@ -13,6 +13,7 @@
       <button id="btn-collapse" title="Toggle tool collapse">Collapse</button>
       <button id="btn-logs" title="Diagnostics">Logs</button>
       <button id="btn-actions" title="Quick actions">Actions</button>
+      <button id="btn-scripts" title="User scripts">Scripts</button>
       <button id="btn-skills" title="Saved skills">Skills</button>
       <button id="btn-files" title="Session files">Files</button>
       <button id="btn-scheduled" title="Scheduled events">Scheduled</button>
@@ -35,6 +36,7 @@
   <div id="status" class="status idle"><span id="status-dot"></span><span id="status-text">Ready</span><span id="status-dots" class="dots" hidden><i></i><i></i><i></i></span></div>
   <div id="retry-banner" class="retry-banner" hidden><span id="retry-label">Service busy</span> (<span id="retry-status">503</span>) — retrying in <span id="retry-seconds">0</span>s…</div>
 
+  <div id="userscripts-warning" class="userscripts-warning" hidden></div>
   <div id="stream-wrap">
     <main id="stream" aria-live="polite"></main>
     <button id="btn-scroll-lock" class="scroll-lock" hidden title="Jump to latest">⬇</button>
@@ -161,6 +163,41 @@
         <button id="action-save" class="primary">Save action</button>
         <button id="action-cancel">Cancel</button>
         <span id="action-msg" class="hint"></span>
+      </div>
+    </div>
+  </div>
+
+  <div id="scripts-panel" hidden>
+    <div class="logs-head">
+      <span>User Scripts <span id="scripts-count" class="skill-count">0</span></span>
+      <span>
+        <button id="btn-scripts-sync">Sync</button>
+        <button id="btn-scripts-add">+ Add</button>
+        <button id="btn-close-scripts">Close</button>
+      </span>
+    </div>
+    <div class="skills-hint">
+      Scripts run automatically on matching pages, including iframes when All frames is on. Chrome requires <b>Allow User Scripts</b> on the extension details page.
+    </div>
+    <div id="scripts-msg" class="skills-msg"></div>
+    <div id="scripts-body"></div>
+    <div id="script-error-box" hidden>
+      <div class="script-error-head">
+        <span>Error</span>
+        <button id="script-error-copy" class="copy-icon" title="Copy error" aria-label="Copy error">
+          <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M16 1H4a2 2 0 0 0-2 2v14h2V3h12V1zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11v14z"/></svg>
+        </button>
+      </div>
+      <pre id="script-error" class="script-error"></pre>
+    </div>
+    <div id="script-editor" hidden>
+      <div class="skills-editor-row">
+        <textarea id="script-source" rows="18" placeholder="// ==UserScript==&#10;// @name         My script&#10;// @match        https://example.com/*&#10;// @grant        none&#10;// @run-at       document-idle&#10;// ==/UserScript==&#10;&#10;// your code"></textarea>
+      </div>
+      <div class="skills-editor-actions">
+        <button id="script-save" class="primary">Save script</button>
+        <button id="script-cancel">Cancel</button>
+        <span id="script-msg" class="hint"></span>
       </div>
     </div>
   </div>

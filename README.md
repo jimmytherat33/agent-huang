@@ -19,7 +19,7 @@ You are not locked to NVIDIA. Agent Huang speaks the OpenAI-compatible API, so y
 
 ## Download
 
-Get the latest build: **[agent-huang.zip](https://github.com/jimmytherat33/agent-huang/releases/download/v0.5.4/agent-huang.zip)** (~4 MB)
+Get the latest build: **[agent-huang.zip](https://github.com/jimmytherat33/agent-huang/releases/download/v0.5.14/agent-huang.zip)** (~4 MB)
 
 ## Install
 
@@ -83,6 +83,24 @@ Quick Actions are one-click messages. Open **Actions** in the header and click a
 ![Adding and editing a quick action](quickaction2.png)
 
 ![Reordering quick actions](quickaction3.png)
+
+## User Scripts (Tampermonkey support)
+
+Agent Huang includes a userscript manager. Paste scripts you already use in Tampermonkey or Greasemonkey, or have the agent create, edit, enable, disable, export, and run them.
+
+![User scripts panel](scripts.png)
+
+- Scripts run automatically on matching pages, including cross-origin iframes when **All frames** is on.
+- Metadata parsing supports `@name`, `@match`, `@include`, `@exclude`, `@grant`, `@require`, `@run-at`, and `@noframes`.
+- Choose the `MAIN` world for page globals or `ISOLATED` (`USER_SCRIPT`) for the extension context.
+- Common `GM_*` APIs are shimmed: value storage, `GM_addStyle`, clipboard, notifications, `GM_openInTab`, logging, and a fetch-based `GM_xmlhttpRequest`.
+- Each script can be edited, enabled/disabled, deleted, or exported back to a `.user.js` file with its metadata block.
+- Agent tools: `list_scripts`, `save_script`, `patch_script`, `delete_script`, and `set_script_enabled`.
+- `patch_script` makes small find/replace edits without regenerating the whole script, and truncated/unbalanced code is rejected before it can overwrite a working script.
+- Errors appear in the Scripts panel with a copy-to-clipboard button.
+- Chrome requires **Allow User Scripts** on the extension details page. If it is off, Agent Huang shows a red warning.
+
+
 
 ## Shared files and uploads
 

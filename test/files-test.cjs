@@ -126,4 +126,20 @@ function check(name, cond, extra) {
   check("scheduled disable works", off.ok && off.event.enabled === false);
   const sl = await bgSend({ type: "scheduled-list" });
   check("scheduled list includes running state", sl.ok && typeof sl.runningCount === "number" && sl.events.every((e) => typeof e.running === "boolean"));
+
+  const scriptSave = await bgSend({ type: "save-script", script: { name: "Frame probe", code: "console.log(1)", matches: ["https://*.example.com/*"], excludeMatches: ["https://example.com/private/*"], allFrames: true, world: "MAIN", runAt: "document_start" } });
+  check("script saved", scriptSave.ok && scriptSave.script && scriptSave.script.enabled === true && scriptSave.script.excludeMatches.length === 1);
+  const scriptList = await bgSend({ type: "list-scripts" });
+  check("script listed", scriptList.ok && scriptList.scripts.some((s) => s.id === scriptSave.script.id));
+  const scriptOff = await bgSend({ type: "set-script-enabled", id: scriptSave.script.id, enabled: false });
+  check("script can be disabled", scriptOff.ok && scriptOff.script.enabled === false);
+  const scriptDel = await bgSend({ type: "delete-script", id: scriptSave.script.id });
+  check("script deleted", scriptDel.ok && scriptDel.result.deleted === true);
+
+  const badScript = await bgSend({ type: "call-tool", name: "save_script", args: { name: "Broken", code: "(function(){ const x = `unterminated" } });
+  check("save_script rejects truncated code", badScript.ok && badScript.result.error && /incomplete script/i.test(badScript.result.error));
+  const patchBase = await bgSend({ type: "call-tool", name: "save_script", args: { name: "Patch me", code: 'const A = "old";' } });
+  const patched = await bgSend({ type: "call-tool", name: "patch_script", args: { id: patchBase.result.script.id, find: '"old"', replace: '"new"' } });
+  check("patch_script edits code", patched.ok && patched.result.saved && patched.result.script.code.includes('"new"'));
+  await bgSend({ type: "delete-script", id: patchBase.result.script.id });
 })();
