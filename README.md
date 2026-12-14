@@ -6,6 +6,15 @@ Agent Huang brings AI intelligence into Chrome: a browser-native agent that live
 
 Think of it like Claude, but for your browser. It turns Chrome into a fully autonomous agent you control from a persistent console with session memory and compaction.
 
+## Quick guide
+
+1. **Install** the extension from [Releases](https://github.com/jimmytherat33/agent-huang/releases) and load it in `chrome://extensions`.
+2. **Add your API key** in Settings. The default NVIDIA endpoint works with a free key; any OpenAI-compatible endpoint can be used instead.
+3. **Open the sidebar** and start a session.
+4. **Ask normally** — the agent plans, uses browser tools, and verifies irreversible actions.
+5. **Reuse work** with Actions, Scripts, Skills, Files, and Scheduled events.
+6. **After updating**, reload the extension and refresh any open extension pages.
+
 ## What you need
 
 - **Chrome** (Manifest V3)
@@ -19,7 +28,7 @@ You are not locked to NVIDIA. Agent Huang speaks the OpenAI-compatible API, so y
 
 ## Download
 
-Get the latest build: **[agent-huang.zip](https://github.com/jimmytherat33/agent-huang/releases/download/v0.5.14/agent-huang.zip)** (~4 MB)
+Get the latest build: **[agent-huang.zip](https://github.com/jimmytherat33/agent-huang/releases/download/v0.5.16/agent-huang.zip)** (~4 MB)
 
 ## Install
 
@@ -177,6 +186,78 @@ Paste your **API key** and save. You can also change the **Base URL** and **Mode
 ## Use with care
 
 Agent Huang acts fast and can click Submit / Pay / Delete / Send faster than a human. That speed can trigger anti-AI detection mechanisms on some sites, and irreversible actions cannot be undone. Always verify critical actions yourself. With power comes responsibility: you are responsible for what the agent does in your browser.
+
+## Comparison
+
+| Feature | Agent Huang | Paid browser agents (typical) |
+| :--- | :--- | :--- |
+| **Cost** | Free to use ($0); bring a free NVIDIA API key or any compatible key | $20–$200/month subscriptions or metered per-task credits |
+| **Architecture** | Browser-native Chrome Manifest V3 sidebar extension | Cloud VMs, hosted browsers, desktop apps, or server-backed extensions |
+| **Supported models** | Any OpenAI-compatible endpoint (NVIDIA, OpenAI, Claude, Gemini, local) | Often locked to a single vendor's models |
+| **Automation features** | Tampermonkey-compatible userscripts, scheduler, reusable skills, shared files, quick actions | Usually chat-only, or requires separate automation tools |
+| **Data & privacy** | API keys, sessions, and files stay in local browser storage | Prompts, cookies, and session state are often routed through vendor servers |
+
+## Performance notes
+
+Agent Huang is browser-native, so it avoids several latency sources that hosted browser agents pay for: there is no remote browser to boot, no VM round trip for every click, and tools execute in the same browser that already has your logged-in tabs.
+
+```mermaid
+flowchart LR
+  subgraph Cloud["Typical hosted browser agent"]
+    U1[User] --> C1[Cloud service]
+    C1 --> B1[Remote browser VM]
+    B1 --> C1
+    C1 --> U1
+  end
+  subgraph Local["Agent Huang"]
+    U2[User] --> E2[Local Chrome extension]
+    E2 --> T2[Your tab via CDP]
+    T2 --> E2
+  end
+```
+
+That diagram shows architecture, not measured results. We do not publish speedup numbers without a reproducible benchmark; fair comparisons should measure task completion time, tool round trips, token usage, and success rate on the same tasks and the same model.
+
+## Frequently Asked Questions (FAQ)
+
+### What is Agent Huang?
+Agent Huang is a free, browser-native AI agent for Chrome (Manifest V3) that runs inside your browser sidebar. It can open and manage tabs, read page DOM, click elements, fill forms, run JavaScript, manage Tampermonkey-compatible userscripts, take screenshots, upload/download files, and run scheduled background tasks without external desktop software.
+
+### Is Agent Huang completely free to use?
+Yes. There is no subscription or paywall. By default it connects to NVIDIA's API (`build.nvidia.com`), which offers free API keys, or you can point it at any free or local OpenAI-compatible endpoint.
+
+### How does Agent Huang compare to Claude in Chrome or paid browser agents?
+Paid browser agents typically require a subscription or run a remote cloud browser. Agent Huang runs natively inside your existing Chrome profile using your own tabs, cookies, and logins, and includes a skill library, background task scheduling, rolling session memory compaction, and a userscript manager.
+
+### Can I use OpenAI, Claude, Gemini, or local models with Agent Huang?
+Yes. Agent Huang uses the OpenAI-compatible API format. Open **Settings** in the sidebar and change the **Base URL**, **Model**, and **API Key** to use OpenAI, Anthropic, Google Gemini, OpenRouter, or a local server such as Ollama or LM Studio.
+
+### How do I install Agent Huang in Chrome?
+1. Download and unzip the latest `agent-huang.zip` from [Releases](https://github.com/jimmytherat33/agent-huang/releases).
+2. Open `chrome://extensions` and enable **Developer mode**.
+3. Click **Load unpacked** and select the unzipped folder.
+4. Optionally enable **Allow User Scripts** on the extension details page if you want to run Tampermonkey userscripts.
+
+### Does Agent Huang send my API keys or browser data to a third-party server?
+No. API keys, skills, userscripts, scheduled jobs, and shared files are stored locally in extension storage. Requests go directly from your browser to the model endpoint you configure.
+
+### Can Agent Huang run my existing Tampermonkey scripts?
+Yes. Paste a userscript with its `==UserScript==` metadata block into the Scripts editor. Agent Huang parses `@name`, `@match`, `@include`, `@exclude`, `@grant`, `@require`, `@run-at`, and `@noframes`, and provides shims for common `GM_*` APIs. Scripts can also be exported back to `.user.js` form.
+
+### Why do I need to enable "Allow User Scripts"?
+Chrome requires an explicit user setting before an extension may register third-party code. Open `chrome://extensions` → Agent Huang → Details and enable **Allow User Scripts**. Firefox treats it as an optional permission; use the **Grant** button in the Scripts panel.
+
+### Can it access cross-origin iframes?
+Yes for extension-injected code: `list_frames` finds frame IDs and `run_js` can target a specific `frameId` when the extension has host permission. Ordinary page JavaScript still cannot bypass the same-origin policy.
+
+### Do my files survive deleting a session?
+Yes. Shared files are global across sessions and are not removed when a session is deleted. Only you can delete them from the Files panel, individually or with **Delete selected** / **Delete all**.
+
+### Can it run tasks on a schedule?
+Yes. Ask in chat or use the **Scheduled** tab. Events run in the background without taking focus, can reuse your shared files, and show running state and notifications.
+
+### Is Agent Huang open source?
+The source is publicly available on GitHub. Check the repository for its current license terms.
 
 ## Examples: learning any page
 
