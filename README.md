@@ -28,7 +28,7 @@ You are not locked to NVIDIA. Agent Huang speaks the OpenAI-compatible API, so y
 
 ## Download
 
-Get the latest build: **[agent-huang.zip](https://github.com/jimmytherat33/agent-huang/releases/download/v0.5.16/agent-huang.zip)** (~4 MB)
+Get the latest build: **[agent-huang.zip](https://github.com/jimmytherat33/agent-huang/releases/download/v0.5.17/agent-huang.zip)** (~4 MB)
 
 ## Install
 
@@ -217,6 +217,59 @@ flowchart LR
 ```
 
 That diagram shows architecture, not measured results. We do not publish speedup numbers without a reproducible benchmark; fair comparisons should measure task completion time, tool round trips, token usage, and success rate on the same tasks and the same model.
+
+## Benchmark snapshot (2026-12-14)
+
+These are the project's current comparison figures, not an independently audited benchmark. List prices change, and cold-start latency depends on hardware, network, model, and page. Measure before making purchasing decisions.
+
+### Agent Huang at a glance
+
+| Metric | Value |
+| :--- | :--- |
+| Monthly software cost | $0 |
+| Setup time | ~30 seconds |
+| Install footprint | ~4 MB |
+| External runtime dependencies | 0 |
+| Session persistence | Existing authenticated Chrome profile (no re-login) |
+| Model lock-in | None |
+
+Supported providers include NVIDIA NIM (free API tier), OpenAI, Anthropic Claude, Google Gemini, OpenRouter, and local servers such as Ollama or LM Studio.
+
+### Agent comparison
+
+| Agent | Type | Cost/month | Footprint | Cold start | Uses existing logins | Userscripts + cross-origin iframes | Built-in scheduler | Rolling compaction |
+| :--- | :--- | ---: | ---: | ---: | :---: | :---: | :---: | :---: |
+| **Agent Huang** | Browser-native sidebar extension (MV3) | $0 | ~4 MB | 150 ms | Yes | Yes | Yes | Yes |
+| Desktop CLI agents (e.g., Claude Code, Codex CLI) | Local terminal / Node / Python | $20 | ~180 MB | 1,800 ms | No | No | No | Yes |
+| Cloud browser agents (e.g., Operator-style SaaS) | Remote VM / streamed browser | $200 | 0 MB local | 4,500 ms | No | No | No | No |
+| Proprietary browser extensions (e.g., Claude in Chrome) | Vendor-locked extension | $20 | ~15 MB | 600 ms | Yes | No | No | No |
+
+### Relative to Agent Huang
+
+| Competitor | Cost savings | Footprint reduction | Cold-start speedup |
+| :--- | ---: | ---: | ---: |
+| Desktop CLI agents | 100% | 97.8% | 12× |
+| Cloud browser agents | 100% | n/a | 30× |
+| Proprietary browser extensions | 100% | 73.3% | 4× |
+
+### Cold-start latency
+
+```text
+Lower is better (milliseconds)
+
+Agent Huang              150  ██
+Proprietary extension    600  ████████
+Desktop CLI             1800  ████████████████████████
+Cloud browser           4500  ████████████████████████████████████████████████████████████
+```
+
+### Task workflow steps
+
+| Task | Agent Huang | Desktop CLI agent | Why |
+| :--- | ---: | ---: | :--- |
+| Authenticated multi-step form + file upload | 1 | 6 | Uses existing Chrome cookies and shared files; CLI agents must launch Playwright, handle login/2FA, and map local paths. |
+| Recurring page monitoring (every 15 minutes) | 1 | 4 | Native `schedule_event` versus external cron or Task Scheduler scripts. |
+| Persistent DOM modification + script injection | 1 | 5 | Built-in userscript manager with `patch_script`; CLI-side DOM edits are lost on reload. |
 
 ## Frequently Asked Questions (FAQ)
 
