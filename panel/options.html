@@ -38,8 +38,8 @@
   <label>Max tool rounds per task</label>
   <input id="maxToolRounds" type="number" min="1" />
   <label>Context window (tokens, for compaction threshold)</label>
-  <input id="contextWindow" type="number" min="4096" />
-  <div class="hint">Compaction triggers at ~75% of this value.</div>
+  <input id="contextWindow" type="number" min="0" />
+  <div class="hint">Compaction triggers at ~75% of this value. Set 0 to auto-detect from the model (recommended).</div>
   <label>Max output tokens</label>
   <input id="maxTokens" type="number" min="256" />
   <label>Reasoning effort</label>

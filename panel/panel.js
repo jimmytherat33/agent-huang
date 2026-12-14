@@ -570,6 +570,7 @@ $("btn-new").addEventListener("click", async () => {
   await refreshSkillCount();
   if (!sessionSkillsPanel.hidden) await refreshSessionSkills();
   if (!filesPanel.hidden) await refreshFiles();
+  if (!memoryPanel.hidden) await refreshMemoryPanel().catch(() => {});
   input.focus();
 });
 
@@ -582,6 +583,7 @@ select.addEventListener("change", async () => {
   await refreshSkillCount();
   if (!sessionSkillsPanel.hidden) await refreshSessionSkills();
   if (!filesPanel.hidden) await refreshFiles();
+  if (!memoryPanel.hidden) await refreshMemoryPanel().catch(() => {});
 });
 
 $("btn-clear").addEventListener("click", async () => {
@@ -650,6 +652,7 @@ async function refreshLogs() {
 
 $("btn-logs").addEventListener("click", async () => {
   logsPanel.hidden = false;
+  memoryPanel.hidden = true;
   await refreshLogs();
 });
 $("btn-close-logs").addEventListener("click", () => { logsPanel.hidden = true; });
@@ -895,6 +898,7 @@ function nameFromScript(text) {
 
 $("btn-skills").addEventListener("click", async () => {
   sessionSkillsPanel.hidden = true;
+  memoryPanel.hidden = true;
   skillsPanel.hidden = false;
   await refreshLibrary();
 });
@@ -904,6 +908,7 @@ $("btn-close-skills").addEventListener("click", () => {
 });
 $("btn-skills-open").addEventListener("click", async () => {
   skillsPanel.hidden = true;
+  memoryPanel.hidden = true;
   sessionSkillsPanel.hidden = false;
   await refreshSessionSkills();
 });
@@ -1233,6 +1238,7 @@ async function openFileEditor(file) {
 $("btn-files").addEventListener("click", async () => {
   skillsPanel.hidden = true;
   sessionSkillsPanel.hidden = true;
+  memoryPanel.hidden = true;
   filesPanel.hidden = false;
   $("files-msg").textContent = "";
   fileEditor.hidden = true;
@@ -1275,6 +1281,62 @@ $("file-download").addEventListener("click", () => {
   const name = $("file-name").value.trim() || "agent-file.txt";
   downloadText(name, $("file-content").value);
 });
+
+const memoryPanel = $("memory-panel");
+let memoryMaxChars = 8000;
+
+function updateMemoryCount() {
+  const max = memoryMaxChars || 8000;
+  const g = $("global-memory").value.length;
+  const s = $("session-memory").value.length;
+  $("global-memory-count").textContent = `${g} / ${max} chars`;
+  $("session-memory-count").textContent = `${s} / ${max} chars`;
+}
+
+async function refreshMemoryPanel() {
+  const res = await send({ type: "get-memory", sessionId: currentSessionId() });
+  if (!res || !res.ok) throw new Error((res && res.error) || "failed to load memory");
+  memoryMaxChars = Number(res.maxChars) || 8000;
+  $("global-memory").value = (res.global && res.global.content) || "";
+  $("session-memory").value = (res.session && res.session.memory) || "";
+  updateMemoryCount();
+}
+
+async function saveMemory(scope, clear) {
+  const content = clear ? "" : $(scope === "global" ? "global-memory" : "session-memory").value;
+  const res = await send({ type: "set-memory", scope, sessionId: currentSessionId(), content, clearThrough: true });
+  if (!res || !res.ok) throw new Error((res && res.error) || "save failed");
+  await refreshMemoryPanel();
+  $("memory-msg").textContent = clear
+    ? `Cleared ${scope === "global" ? "global" : "session"} memory.`
+    : `Saved ${scope === "global" ? "global" : "session"} memory (${content.length} chars).`;
+  showToast((clear ? "Cleared " : "Saved ") + (scope === "global" ? "global" : "session") + " memory");
+}
+
+$("btn-memory").addEventListener("click", async () => {
+  skillsPanel.hidden = true;
+  sessionSkillsPanel.hidden = true;
+  filesPanel.hidden = true;
+  actionsPanel.hidden = true;
+  scriptsPanel.hidden = true;
+  memoryPanel.hidden = false;
+  $("memory-msg").textContent = "";
+  try { await refreshMemoryPanel(); } catch (e) {
+    $("memory-msg").textContent = "Failed to load memory: " + e.message;
+  }
+});
+$("btn-close-memory").addEventListener("click", () => { memoryPanel.hidden = true; });
+$("global-memory").addEventListener("input", updateMemoryCount);
+$("session-memory").addEventListener("input", updateMemoryCount);
+for (const [id, scope] of [["global-memory-save", "global"], ["global-memory-clear", "global"], ["session-memory-save", "session"], ["session-memory-clear", "session"]]) {
+  const btn = $(id);
+  if (btn) btn.addEventListener("click", () => {
+    saveMemory(scope, id.endsWith("-clear")).catch((e) => {
+      $("memory-msg").textContent = "Save failed: " + e.message;
+      showToast("Memory save failed: " + e.message, "error");
+    });
+  });
+}
 
 chrome.runtime.onMessage.addListener(async (msg) => {
   if (!msg) return;
@@ -1580,6 +1642,7 @@ $("btn-actions").addEventListener("click", () => {
   sessionSkillsPanel.hidden = true;
   filesPanel.hidden = true;
   scriptsPanel.hidden = true;
+  memoryPanel.hidden = true;
   renderActions();
 });
 $("btn-close-actions").addEventListener("click", () => { actionsPanel.hidden = true; });
@@ -1604,7 +1667,7 @@ $("action-save").addEventListener("click", () => {
   closeActionEditor();
   renderActions();
 });
-for (const id of ["btn-skills", "btn-skills-open", "btn-files", "btn-logs"]) {
+for (const id of ["btn-skills", "btn-skills-open", "btn-files", "btn-memory", "btn-logs"]) {
   const b = $(id);
   if (b) b.addEventListener("click", () => { actionsPanel.hidden = true; });
 }
@@ -1829,6 +1892,7 @@ $("btn-scripts").addEventListener("click", async () => {
   skillsPanel.hidden = true;
   sessionSkillsPanel.hidden = true;
   filesPanel.hidden = true;
+  memoryPanel.hidden = true;
   await loadScripts();
 });
 $("btn-close-scripts").addEventListener("click", () => { scriptsPanel.hidden = true; });
@@ -1892,7 +1956,7 @@ $("script-save").addEventListener("click", async () => {
     showToast("Save failed: " + e.message, "error");
   }
 });
-for (const id of ["btn-actions", "btn-skills", "btn-skills-open", "btn-files", "btn-logs"]) {
+for (const id of ["btn-actions", "btn-skills", "btn-skills-open", "btn-files", "btn-memory", "btn-logs"]) {
   const b = $(id);
   if (b) b.addEventListener("click", () => { scriptsPanel.hidden = true; });
 }

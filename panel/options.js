@@ -9,14 +9,14 @@ const DEFAULT_CONFIG = {
   model: "nvidia/nemotron-3.5-super-vl-120b-a12b",
   maxContextMessages: 224,
   maxToolRounds: 260,
-  contextWindow: 512000,
+  contextWindow: 0,
   requestTimeoutMs: 180000,
   temperature: 0.6,
   topP: 0.95,
   reasoningEffort: "",
   maxTokens: 8192,
   maxLoopAttempts: 232,
-  cfgVersion: 3,
+  cfgVersion: 4,
 };
 
 function maskKey(k) {
@@ -35,6 +35,10 @@ async function readState() {
   const got = await chrome.storage.local.get(KEY);
   const s = got[KEY] || {};
   s.config = { ...DEFAULT_CONFIG, ...(s.config || {}) };
+  if (Number(s.config.cfgVersion || 1) < 4) {
+    if (Number(s.config.contextWindow) === 512000) s.config.contextWindow = 0;
+    s.config.cfgVersion = 4;
+  }
   if (!s.sessions) s.sessions = {};
   if (!s.order) s.order = [];
   return s;

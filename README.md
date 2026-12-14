@@ -28,7 +28,7 @@ You are not locked to NVIDIA. Agent Huang speaks the OpenAI-compatible API, so y
 
 ## Download
 
-Get the latest build: **[agent-huang.zip](https://github.com/jimmytherat33/agent-huang/releases/download/v0.5.17/agent-huang.zip)** (~4 MB)
+Get the latest build: **[agent-huang.zip](https://github.com/jimmytherat33/agent-huang/releases/download/v0.5.18/agent-huang.zip)** (~4 MB)
 
 ## Install
 
@@ -48,9 +48,16 @@ Get the latest build: **[agent-huang.zip](https://github.com/jimmytherat33/agent
 
 ## Sessions, memory, and compaction
 
-- Every conversation is a session with its own messages, rolling summary, and short-term memory scratchpad.
-- Older messages are compacted into a summary automatically, so long sessions keep working without losing the thread.
-- The agent maintains a memory of the current goal, verified state, failed attempts, pending work, and important facts such as URLs, selectors, and coordinates.
+Memory has three tiers:
+
+- **Global memory** is shared across every session, injected first, and editable by you in the **Memory** panel. Use it for durable preferences, rules, and cross-session facts.
+- **Session memory** is the agent's scratchpad for the current session: goal, verified state, failed attempts, pending work, and important facts such as URLs, selectors, and coordinates. You can inspect or edit it in the same panel.
+- **Compacted archive** stores older messages verbatim. When the rolling summary drops a detail, the agent can recover it with `memory_search` and `read_archive`, and relevant archive snippets are auto-retrieved for the current request.
+
+Other behavior:
+
+- Older messages are compacted into a summary automatically once the context approaches the model's limit. The context window is detected from the model by default (set `0` in Settings to keep auto-detection, or enter an explicit value).
+- Memory precedence is explicit: current instructions and global memory > live browser context > session memory > summary > auto-retrieved archive snippets.
 - The session dropdown refreshes automatically, so newly created and scheduled sessions appear without deleting or switching the current one.
 - Deleting a session does not delete its durable files.
 

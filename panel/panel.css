@@ -208,6 +208,11 @@ main::-webkit-scrollbar-thumb { background: var(--line); border-radius: 4px; }
 #skills-editor[hidden] { display: none; }
 #files-panel { position: fixed; inset: 38px 0 0 0; background: #070b16; z-index: 20; display: flex; flex-direction: column; }
 #files-panel[hidden] { display: none; }
+#memory-panel { position: fixed; inset: 38px 0 0 0; background: #070b16; z-index: 24; display: flex; flex-direction: column; overflow-y: auto; padding-bottom: 12px; }
+#memory-panel[hidden] { display: none; }
+#memory-panel .skills-hint, #memory-panel .skills-group, #memory-panel .skills-msg,
+#memory-panel .skills-editor-row, #memory-panel .skills-editor-actions, #memory-panel .hint { margin-left: 12px; margin-right: 12px; }
+#memory-panel textarea { width: 100%; resize: vertical; }
 #files-body { flex: 1; overflow: auto; padding: 10px 12px; }
 #file-editor { border-top: 1px solid var(--line); padding: 10px 12px; background: #0a0f1e; }
 #file-editor[hidden] { display: none; }

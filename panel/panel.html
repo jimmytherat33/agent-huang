@@ -16,6 +16,7 @@
       <button id="btn-scripts" title="User scripts">Scripts</button>
       <button id="btn-skills" title="Saved skills">Skills</button>
       <button id="btn-files" title="Session files">Files</button>
+    <button id="btn-memory" title="Global and session memory">Memory</button>
       <button id="btn-scheduled" title="Scheduled events">Scheduled</button>
       <button id="btn-new" title="New session">+ New</button>
       <button id="btn-options" title="Settings">Settings</button>
@@ -134,6 +135,40 @@
         <button id="file-cancel">Cancel</button>
         <span id="file-msg" class="hint"></span>
       </div>
+    </div>
+  </div>
+
+  <div id="memory-panel" hidden>
+    <div class="logs-head">
+      <span>Memory</span>
+      <span>
+        <button id="btn-close-memory">Close</button>
+      </span>
+    </div>
+    <div class="skills-hint">
+      Global memory is shared across every session and injected first. Session memory is the agent's scratchpad for the current session. Compacted messages stay searchable via memory_search and read_archive.
+    </div>
+    <div id="memory-msg" class="skills-msg"></div>
+    <div class="skills-group">Global memory (all sessions)</div>
+    <div class="skills-editor-row">
+      <textarea id="global-memory" rows="8" placeholder="Durable user preferences, rules and cross-session facts. Example: Preferred language: English. Always download PDFs to ~/Reports."></textarea>
+    </div>
+    <div class="skills-editor-actions">
+      <button id="global-memory-save" class="primary">Save global memory</button>
+      <button id="global-memory-clear" class="danger">Clear</button>
+      <span id="global-memory-count" class="hint"></span>
+    </div>
+    <div class="skills-group">Session memory (this session)</div>
+    <div class="skills-editor-row">
+      <textarea id="session-memory" rows="8" placeholder="Agent scratchpad: goal, verified state, tried/failed actions, pending work, key facts."></textarea>
+    </div>
+    <div class="skills-editor-actions">
+      <button id="session-memory-save" class="primary">Save session memory</button>
+      <button id="session-memory-clear" class="danger">Clear</button>
+      <span id="session-memory-count" class="hint"></span>
+    </div>
+    <div class="hint">
+      Precedence: current user instructions and global memory &gt; live browser context &gt; session memory &gt; summary &gt; auto-retrieved archive snippets.
     </div>
   </div>
 
