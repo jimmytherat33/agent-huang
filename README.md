@@ -28,7 +28,7 @@ You are not locked to NVIDIA. Agent Huang speaks the OpenAI-compatible API, so y
 
 ## Download
 
-Get the latest build: **[agent-huang.zip](https://github.com/jimmytherat33/agent-huang/releases/download/v0.5.18/agent-huang.zip)** (~4 MB)
+Get the latest build: **[agent-huang.zip](https://github.com/jimmytherat33/agent-huang/releases/download/v0.5.40/agent-huang.zip)** (~4 MB)
 
 ## Install
 
@@ -57,7 +57,12 @@ Memory has three tiers:
 Other behavior:
 
 - Older messages are compacted into a summary automatically once the context approaches the model's limit. The context window is detected from the model by default (set `0` in Settings to keep auto-detection, or enter an explicit value).
+- Long compaction runs map/reduce over the whole compacted range, so the oldest messages are summarized instead of falling outside a fixed tail window.
 - Memory precedence is explicit: current instructions and global memory > live browser context > session memory > summary > auto-retrieved archive snippets.
+- Every global and session memory write snapshots the previous version (last 10). Use **Restore previous** in the Memory panel to undo a change.
+- `memory_search` splits camelCase and snake_case identifiers, so queries like "deploy target" match `DeployTarget` and "launch code" matches `launch_code`.
+- Auto-recall blends recent user intent, the last answer, and the live page, so a bare "continue" can still recover compacted facts.
+- Auto-generated summaries and memory redact obvious credentials (API keys, bearer tokens, `password=...`) before storage.
 - The session dropdown refreshes automatically, so newly created and scheduled sessions appear without deleting or switching the current one.
 - Deleting a session does not delete its durable files.
 

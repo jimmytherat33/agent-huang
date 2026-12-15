@@ -1284,13 +1284,20 @@ $("file-download").addEventListener("click", () => {
 
 const memoryPanel = $("memory-panel");
 let memoryMaxChars = 8000;
+const memoryHistories = { global: [], session: [] };
 
 function updateMemoryCount() {
   const max = memoryMaxChars || 8000;
   const g = $("global-memory").value.length;
   const s = $("session-memory").value.length;
-  $("global-memory-count").textContent = `${g} / ${max} chars`;
-  $("session-memory-count").textContent = `${s} / ${max} chars`;
+  const gHist = memoryHistories.global.length;
+  const sHist = memoryHistories.session.length;
+  $("global-memory-count").textContent = `${g} / ${max} chars${gHist ? ` · ${gHist} previous` : ""}`;
+  $("session-memory-count").textContent = `${s} / ${max} chars${sHist ? ` · ${sHist} previous` : ""}`;
+  const gBtn = $("global-memory-restore");
+  const sBtn = $("session-memory-restore");
+  if (gBtn) gBtn.disabled = gHist === 0;
+  if (sBtn) sBtn.disabled = sHist === 0;
 }
 
 async function refreshMemoryPanel() {
@@ -1299,18 +1306,30 @@ async function refreshMemoryPanel() {
   memoryMaxChars = Number(res.maxChars) || 8000;
   $("global-memory").value = (res.global && res.global.content) || "";
   $("session-memory").value = (res.session && res.session.memory) || "";
+  memoryHistories.global = (res.global && Array.isArray(res.global.history)) ? res.global.history : [];
+  memoryHistories.session = (res.session && Array.isArray(res.session.history)) ? res.session.history : [];
   updateMemoryCount();
 }
 
-async function saveMemory(scope, clear) {
+async function saveMemory(scope, clear, note) {
   const content = clear ? "" : $(scope === "global" ? "global-memory" : "session-memory").value;
   const res = await send({ type: "set-memory", scope, sessionId: currentSessionId(), content, clearThrough: true });
   if (!res || !res.ok) throw new Error((res && res.error) || "save failed");
   await refreshMemoryPanel();
-  $("memory-msg").textContent = clear
-    ? `Cleared ${scope === "global" ? "global" : "session"} memory.`
-    : `Saved ${scope === "global" ? "global" : "session"} memory (${content.length} chars).`;
-  showToast((clear ? "Cleared " : "Saved ") + (scope === "global" ? "global" : "session") + " memory");
+  const label = scope === "global" ? "global" : "session";
+  $("memory-msg").textContent = note || (clear
+    ? `Cleared ${label} memory.`
+    : `Saved ${label} memory (${content.length} chars).`);
+  showToast(note || ((clear ? "Cleared " : "Saved ") + label + " memory"));
+}
+
+async function restoreMemory(scope) {
+  const previous = memoryHistories[scope][0];
+  if (!previous) return;
+  const box = $(scope === "global" ? "global-memory" : "session-memory");
+  box.value = previous.content;
+  updateMemoryCount();
+  await saveMemory(scope, false, `Restored previous ${scope === "global" ? "global" : "session"} memory (current version kept in history).`);
 }
 
 $("btn-memory").addEventListener("click", async () => {
@@ -1334,6 +1353,15 @@ for (const [id, scope] of [["global-memory-save", "global"], ["global-memory-cle
     saveMemory(scope, id.endsWith("-clear")).catch((e) => {
       $("memory-msg").textContent = "Save failed: " + e.message;
       showToast("Memory save failed: " + e.message, "error");
+    });
+  });
+}
+for (const [id, scope] of [["global-memory-restore", "global"], ["session-memory-restore", "session"]]) {
+  const btn = $(id);
+  if (btn) btn.addEventListener("click", () => {
+    restoreMemory(scope).catch((e) => {
+      $("memory-msg").textContent = "Restore failed: " + e.message;
+      showToast("Memory restore failed: " + e.message, "error");
     });
   });
 }
