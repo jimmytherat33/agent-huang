@@ -1,7 +1,7 @@
 const $ = (id) => document.getElementById(id);
 const KEY = "cca_state_v1";
-const fields = ["baseUrl", "apiKey", "model", "maxContextMessages", "maxToolRounds", "contextWindow", "maxTokens", "reasoningEffort", "maxLoopAttempts", "requestTimeoutMs"];
-const numbers = new Set(["maxContextMessages", "maxToolRounds", "contextWindow", "maxTokens", "maxLoopAttempts", "requestTimeoutMs"]);
+const fields = ["baseUrl", "apiKey", "model", "maxContextMessages", "maxToolRounds", "contextWindow", "maxTokens", "temperature", "topP", "frequencyPenalty", "presencePenalty", "reasoningEffort", "maxLoopAttempts", "requestTimeoutMs"];
+const numbers = new Set(["maxContextMessages", "maxToolRounds", "contextWindow", "maxTokens", "temperature", "topP", "frequencyPenalty", "presencePenalty", "maxLoopAttempts", "requestTimeoutMs"]);
 
 const DEFAULT_CONFIG = {
   baseUrl: "https://integrate.api.nvidia.com/v1",
@@ -13,9 +13,11 @@ const DEFAULT_CONFIG = {
   requestTimeoutMs: 180000,
   temperature: 0.6,
   topP: 0.95,
+  frequencyPenalty: 0.3,
+  presencePenalty: 0.2,
   reasoningEffort: "",
   maxTokens: 8192,
-  maxLoopAttempts: 232,
+  maxLoopAttempts: 12,
   cfgVersion: 4,
 };
 

@@ -28,7 +28,7 @@ You are not locked to NVIDIA. Agent Huang speaks the OpenAI-compatible API, so y
 
 ## Download
 
-Get the latest build: **[agent-huang.zip](https://github.com/jimmytherat33/agent-huang/releases/download/v0.5.40/agent-huang.zip)** (~4 MB)
+Get the latest build: **[agent-huang.zip](https://github.com/jimmytherat33/agent-huang/releases/download/v0.5.41/agent-huang.zip)** (~4 MB)
 
 ## Install
 
@@ -335,6 +335,8 @@ Point Agent Huang at a page it has never seen and it works out the controls for 
 **Poker** — playing a hand on a plain CSS/JS poker table. It read the pot, its hole cards, and the board, then reasoned about calling to see the river.
 
 ![Agent Huang playing poker in the browser](poker.png)
+
+**2048** - solving the 2048 game in the browser. [Watch Agent Huang solve 2048](https://www.youtube.com/watch?v=dgbvyEyDWTQ).
 
 **Email & socials** — working an inbox: reading messages, triaging them, and drafting replies. The same pattern covers social feeds, DMs, and any repetitive inbox or posting flow you want automated.
 

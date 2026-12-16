@@ -39,7 +39,7 @@
   <input id="maxToolRounds" type="number" min="1" />
   <label>Context window (tokens, for compaction threshold)</label>
   <input id="contextWindow" type="number" min="0" />
-  <div class="hint">Compaction triggers at ~75% of this value. Set 0 to auto-detect from the model (recommended).</div>
+  <div class="hint">Compaction triggers at ~75% of this value. Set 0 to auto-detect from the model (recommended). Known models are clamped to their real window.</div>
   <label>Max output tokens</label>
   <input id="maxTokens" type="number" min="256" />
   <label>Reasoning effort</label>
@@ -51,9 +51,19 @@
     <option value="high">high</option>
   </select>
   <div class="hint">Leave on model default to omit reasoning_effort. Use none to explicitly disable thinking.</div>
+  <label>Temperature</label>
+  <input id="temperature" type="number" min="0" max="2" step="0.05" />
+  <div class="hint">Lower values (0.2–0.4) make tool calls and probes more consistent.</div>
+  <label>Top P</label>
+  <input id="topP" type="number" min="0" max="1" step="0.05" />
+  <label>Frequency penalty</label>
+  <input id="frequencyPenalty" type="number" min="0" max="2" step="0.05" />
+  <div class="hint">Dampens repeated text/tool calls; sent only when &gt; 0.</div>
+  <label>Presence penalty</label>
+  <input id="presencePenalty" type="number" min="0" max="2" step="0.05" />
   <label>Max tool-loop attempts before giving up</label>
   <input id="maxLoopAttempts" type="number" min="1" max="1000" />
-  <div class="hint">How many times the agent may repeat the same tool call before stopping. Default 232.</div>
+  <div class="hint">How many times the agent may repeat the same tool call before stopping. Default 12.</div>
   <label>Request timeout (ms)</label>
   <input id="requestTimeoutMs" type="number" min="10000" />
 
