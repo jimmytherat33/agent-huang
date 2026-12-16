@@ -49,6 +49,9 @@ const chromeMock = {
           return [{ result: { __ccaPageState: "static-canvas-dom", result: { ok: true, value: null, undefined: true } } }];
         }
         probeCount++;
+        if (mode === "tick") {
+          return [{ result: { __ccaPageState: "tick-" + probeCount, result: { ok: true, value: "same-board" } } }];
+        }
         return [{ result: { __ccaPageState: "static-canvas-dom", result: { ok: true, value: "probe-" + probeCount } } }];
       }
       return [{ result: { title: "OpenLara", url: tabList[0].url, bodyTextExcerpt: "game" } }];
@@ -63,6 +66,7 @@ let memModelCalls = 0;
 let consoleModelCalls = 0;
 let streakModelCalls = 0;
 let novalueModelCalls = 0;
+let tickModelCalls = 0;
 const requestBodies = [];
 global.chrome = chromeMock;
 global.fetch = async (url, opts) => {
@@ -86,6 +90,13 @@ global.fetch = async (url, opts) => {
     } else {
       content = "Finished probing without a false loop stop.";
     }
+  } else if (mode === "tick") {
+    tickModelCalls++;
+    toolCalls.push({
+      id: "t" + tickModelCalls,
+      type: "function",
+      function: { name: "run_js", arguments: JSON.stringify({ code: "return 'same-board'; // " + tickModelCalls, tabId: 1 }) },
+    });
   } else if (mode === "mem") {
     memModelCalls++;
     toolCalls.push({
@@ -231,4 +242,10 @@ function waitDone() {
     novalueMessages.some((m) => /run_js is temporarily blocked/.test(m)),
     null
   );
+
+  mode = "tick";
+  done = waitDone();
+  bg({ type: "prompt", text: "poll the board while the clock ticks" }, {}, () => {});
+  const sixth = await done;
+  check("repeated probe result stops even when pageState changes", sixth.error === "tool loop", sixth.error);
 })();
