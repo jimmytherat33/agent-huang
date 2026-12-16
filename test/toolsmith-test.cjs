@@ -39,8 +39,8 @@ const chromeMock = {
   },
   scripting: {
     async executeScript(p) {
-      if (p.args && p.args.length === 2 && typeof p.args[0] === "string") {
-        return [{ result: await p.func(p.args[0], p.args[1]) }];
+      if (p.args && (p.args.length === 2 || p.args.length === 3) && typeof p.args[0] === "string") {
+        return [{ result: await p.func(...p.args) }];
       }
       return [{ result: {} }];
     },

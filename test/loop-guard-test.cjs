@@ -40,9 +40,9 @@ const chromeMock = {
   },
   scripting: {
     async executeScript(p) {
-      if (p.args && p.args.length === 2 && typeof p.args[0] === "string") {
+      if (p.args && (p.args.length === 2 || p.args.length === 3) && typeof p.args[0] === "string") {
         if (mode === "console" && p.args[1] === true) {
-          const result = await p.func(p.args[0], p.args[1]);
+          const result = await p.func(...p.args);
           return [{ result }];
         }
         if (mode === "novalue") {
@@ -92,11 +92,15 @@ global.fetch = async (url, opts) => {
     }
   } else if (mode === "tick") {
     tickModelCalls++;
-    toolCalls.push({
-      id: "t" + tickModelCalls,
-      type: "function",
-      function: { name: "run_js", arguments: JSON.stringify({ code: "return 'same-board'; // " + tickModelCalls, tabId: 1 }) },
-    });
+    if (tickModelCalls <= 8) {
+      toolCalls.push({
+        id: "t" + tickModelCalls,
+        type: "function",
+        function: { name: "run_js", arguments: JSON.stringify({ code: "return 'same-board'; // " + tickModelCalls, tabId: 1 }) },
+      });
+    } else {
+      content = "Finished probing without a hard stop.";
+    }
   } else if (mode === "mem") {
     memModelCalls++;
     toolCalls.push({
@@ -247,5 +251,11 @@ function waitDone() {
   done = waitDone();
   bg({ type: "prompt", text: "poll the board while the clock ticks" }, {}, () => {});
   const sixth = await done;
-  check("repeated probe result stops even when pageState changes", sixth.error === "tool loop", sixth.error);
+  const tickSid = sixth.sessionId || storage["cca_state_v1"].activeId;
+  const tickMessages = storage["cca_state_v1"].sessions[tickSid].messages.map((m) => String(m.content || ""));
+  check(
+    "repeated probe result is blocked instead of stopping",
+    sixth.error === null && tickMessages.some((m) => /run_js keeps returning the same result/.test(m)) && !tickMessages.some((m) => /^Stopped: run_js/.test(m)),
+    { error: sixth.error, tickModelCalls }
+  );
 })();
