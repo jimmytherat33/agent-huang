@@ -510,6 +510,8 @@ async function submit() {
   if (!busy) setWorking();
   const res = await send({ type: "prompt", text });
   if (res && res.sessionId) currentId = res.sessionId;
+  if (res && res.recordingSamples) showToast(`${res.recordingSamples} recorded sample(s) included`);
+  refreshRecordingChip().catch(() => {});
   if (res && res.queued) {
     // The agent is busy; this message was queued and will run when it finishes.
     return;
@@ -977,6 +979,10 @@ const filesBody = $("files-body");
 const fileEditor = $("file-editor");
 let editingFileName = null;
 let selectedGlobalFiles = new Set();
+const recordingsPanel = $("recordings-panel");
+const recordingsBody = $("recordings-body");
+let recordingsCache = [];
+let recordingsActive = [];
 
 function isTextLikeFile(file) {
   const type = String(file.type || "").toLowerCase();
@@ -1213,6 +1219,203 @@ async function deleteGlobalFiles(names) {
   await refreshFiles();
 }
 
+function siteOfUrl(url) {
+  try { return new URL(String(url || "")).hostname.replace(/^www\./i, ""); } catch (e) { return ""; }
+}
+async function activeTabUrl() {
+  try {
+    const tabs = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    return tabs && tabs[0] ? String(tabs[0].url || "") : "";
+  } catch (e) { return ""; }
+}
+async function refreshRecordingChip() {
+  const chip = $("recording-chip");
+  if (!chip) return;
+  const site = siteOfUrl(await activeTabUrl());
+  if (!site) { chip.hidden = true; return; }
+  try {
+    const res = await send({ type: "recordings-list", site });
+    const enabled = (res.recordings || []).filter((r) => r.enabled !== false && r.status !== "recording");
+    const active = (res.active || []).filter((r) => String(r.site || "").toLowerCase() === site.toLowerCase());
+    $("recording-chip-count").textContent = String(enabled.length);
+    chip.hidden = enabled.length === 0 && active.length === 0;
+    chip.title = active.length
+      ? `Recording ${site} now. ${enabled.length} saved sample(s) loaded for prompts.`
+      : enabled.length
+        ? `${enabled.length} recorded sample(s) loaded for ${site}; they are fed into prompts for this site.`
+        : "";
+  } catch (e) {
+    chip.hidden = true;
+  }
+}
+function fmtRecordingWhen(ts) {
+  const n = Number(ts) || 0;
+  if (!n) return "";
+  return new Date(n).toLocaleString();
+}
+function fmtRecordingDuration(ms) {
+  const s = Math.max(0, Math.round((Number(ms) || 0) / 1000));
+  if (!s) return "";
+  if (s < 60) return s + "s";
+  return Math.floor(s / 60) + "m " + (s % 60) + "s";
+}
+function recordingEventLines(events, max) {
+  const list = Array.isArray(events) ? events : [];
+  const lines = [];
+  for (const e of list.slice(0, max || 300)) {
+    const bits = [];
+    if (e.type) bits.push(String(e.type).toUpperCase());
+    if (e.selector) bits.push(e.selector);
+    if (e.square) bits.push(e.square);
+    if (e.text) bits.push(JSON.stringify(String(e.text).slice(0, 90)));
+    if (e.value !== undefined && e.value !== "") bits.push("value=" + JSON.stringify(String(e.value).slice(0, 90)));
+    if (e.key) bits.push("key=" + e.key);
+    if (e.url) bits.push(e.url);
+    if (Array.isArray(e.changes)) bits.push(e.changes.slice(0, 3).join("; "));
+    lines.push(bits.join(" "));
+  }
+  if (list.length > (max || 300)) lines.push("... " + (list.length - (max || 300)) + " more events");
+  return lines.join("\n");
+}
+function recordingCard(rec) {
+  const card = document.createElement("div");
+  card.className = "skill-card recording-card";
+  const head = document.createElement("div");
+  head.className = "skill-head";
+  const cb = document.createElement("input");
+  cb.type = "checkbox";
+  cb.className = "skill-toggle";
+  cb.title = "Feed this sample into prompts for this site";
+  cb.checked = rec.enabled !== false;
+  cb.addEventListener("change", async () => {
+    try {
+      const res = await send({ type: "recording-update", id: rec.id, patch: { enabled: cb.checked } });
+      if (!res.ok) throw new Error(res.error || "update failed");
+      rec.enabled = cb.checked;
+      showToast(cb.checked ? "Sample will be used in prompts" : "Sample disabled");
+    } catch (e) {
+      cb.checked = !cb.checked;
+      showToast(e.message, "error");
+    }
+  });
+  const title = document.createElement("div");
+  title.className = "skill-title";
+  title.textContent = rec.site + " \u00b7 " + (rec.title || rec.url || "Recorded page");
+  const badge = document.createElement("span");
+  badge.className = "skill-badge";
+  badge.textContent = rec.status === "recording" ? "REC" : (rec.enabled !== false ? "USE" : "OFF");
+  head.append(cb, title, badge);
+
+  const meta = document.createElement("div");
+  meta.className = "skills-group recording-meta";
+  const dur = fmtRecordingDuration(rec.durationMs);
+  meta.textContent = [fmtRecordingWhen(rec.createdAt), dur, (rec.eventCount || 0) + " events", rec.status || ""].filter(Boolean).join(" \u00b7 ");
+
+  const analysis = document.createElement("div");
+  analysis.className = "recording-analysis";
+  analysis.textContent = rec.analysis || rec.description || (rec.analysisError ? "Analysis failed: " + rec.analysisError : "No analysis yet. Click Analyze.");
+
+  const note = document.createElement("textarea");
+  note.className = "recording-note";
+  note.rows = 2;
+  note.placeholder = "Your note for this sample (optional)";
+  note.value = rec.description || "";
+  note.addEventListener("change", async () => {
+    try {
+      const res = await send({ type: "recording-update", id: rec.id, patch: { description: note.value } });
+      if (!res.ok) throw new Error(res.error || "save failed");
+      rec.description = note.value;
+      showToast("Note saved");
+    } catch (e) { showToast(e.message, "error"); }
+  });
+
+  const actions = document.createElement("div");
+  actions.className = "skill-actions";
+  const add = (label, fn, cls) => {
+    const b = document.createElement("button");
+    b.className = cls || "row-btn";
+    b.textContent = label;
+    b.addEventListener("click", async () => {
+      try { await fn(b); } catch (e) { showToast(e.message, "error"); }
+    });
+    actions.appendChild(b);
+    return b;
+  };
+  add("Analyze", async (btn) => {
+    btn.disabled = true;
+    btn.textContent = "Analyzing...";
+    try {
+      const res = await send({ type: "recording-analyze", id: rec.id });
+      if (!res.ok) throw new Error(res.error || "analysis failed");
+      await refreshRecordings();
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Analyze";
+    }
+  });
+  add("View events", async (btn) => {
+    let pre = card.querySelector(".recording-events");
+    if (pre && !pre.hidden) { pre.hidden = true; btn.textContent = "View events"; return; }
+    if (!pre) {
+      pre = document.createElement("pre");
+      pre.className = "recording-events";
+      card.insertBefore(pre, actions);
+    }
+    btn.disabled = true;
+    try {
+      const res = await send({ type: "recording-get", id: rec.id });
+      if (!res.ok) throw new Error(res.error || "load failed");
+      const recFull = res.recording || {};
+      pre.textContent = recordingEventLines(recFull.events, 400) || "(no events)";
+      pre.hidden = false;
+      btn.textContent = "Hide events";
+    } finally { btn.disabled = false; }
+  });
+  add("Download", async () => {
+    const res = await send({ type: "recording-get", id: rec.id });
+    if (!res.ok) throw new Error(res.error || "load failed");
+    downloadText("recording-" + rec.site + "-" + rec.id + ".json", JSON.stringify(res.recording, null, 2), "application/json");
+  });
+  add("Delete", async () => {
+    if (!confirm("Delete this recorded sample? This cannot be undone.")) return;
+    const res = await send({ type: "recording-delete", id: rec.id });
+    if (!res.ok) throw new Error(res.error || "delete failed");
+    await refreshRecordings();
+    showToast("Sample deleted");
+  }, "row-btn danger");
+
+  card.append(head, meta, analysis, note, actions);
+  return card;
+}
+function renderRecordings() {
+  recordingsBody.innerHTML = "";
+  $("recordings-count").textContent = String(recordingsCache.length);
+  const active = recordingsActive[0] || null;
+  $("btn-recording-start").disabled = !!active;
+  $("btn-recording-stop").disabled = !active;
+  $("recording-msg").textContent = active
+    ? "Recording " + active.site + " since " + fmtRecordingWhen(active.startedAt) + ". Interact with the site, then stop."
+    : recordingsActive.length ? recordingsActive.length + " recordings active" : "";
+  if (!recordingsCache.length) {
+    const empty = document.createElement("div");
+    empty.className = "skills-empty";
+    empty.textContent = "No interaction samples yet. Open a site, click Start, use the site, then Stop.";
+    recordingsBody.appendChild(empty);
+    return;
+  }
+  for (const rec of recordingsCache) recordingsBody.appendChild(recordingCard(rec));
+}
+async function refreshRecordings() {
+  try {
+    const res = await send({ type: "recordings-list" });
+    recordingsCache = res.recordings || [];
+    recordingsActive = res.active || [];
+    renderRecordings();
+    refreshRecordingChip().catch(() => {});
+  } catch (e) {
+    $("recording-msg").textContent = "Failed to load samples: " + e.message;
+  }
+}
 async function openFileEditor(file) {
   editingFileName = file ? file.name : null;
   $("file-name").value = file ? file.name : "";
@@ -1248,6 +1451,43 @@ $("btn-files").addEventListener("click", async () => {
 $("btn-close-files").addEventListener("click", () => {
   filesPanel.hidden = true;
   fileEditor.hidden = true;
+});
+async function openRecordingsPanel() {
+  skillsPanel.hidden = true;
+  sessionSkillsPanel.hidden = true;
+  memoryPanel.hidden = true;
+  filesPanel.hidden = true;
+  recordingsPanel.hidden = false;
+  await refreshRecordings();
+}
+$("btn-recordings").addEventListener("click", () => openRecordingsPanel());
+$("btn-recording-chip-open").addEventListener("click", () => openRecordingsPanel());
+$("btn-close-recordings").addEventListener("click", () => {
+  recordingsPanel.hidden = true;
+});
+$("btn-recording-start").addEventListener("click", async () => {
+  try {
+    const res = await send({ type: "recording-start" });
+    if (!res.ok) throw new Error(res.error || "could not start recording");
+    showToast("Recording started");
+    await refreshRecordings();
+  } catch (e) {
+    $("recording-msg").textContent = e.message;
+    showToast(e.message, "error");
+  }
+});
+$("btn-recording-stop").addEventListener("click", async () => {
+  try {
+    const active = recordingsActive[0];
+    const res = await send({ type: "recording-stop", id: active ? active.id : "" });
+    if (!res.ok) throw new Error(res.error || "could not stop recording");
+    showToast("Recording stopped; analyzing sample");
+    await refreshRecordings();
+    setTimeout(() => refreshRecordings().catch(() => {}), 2500);
+  } catch (e) {
+    $("recording-msg").textContent = e.message;
+    showToast(e.message, "error");
+  }
 });
 $("btn-files-new").addEventListener("click", () => openFileEditor(null));
 $("btn-files-upload").addEventListener("click", () => $("file-upload").click());
@@ -2006,3 +2246,6 @@ async function refreshUserScriptsWarning() {
 }
 refreshUserScriptsWarning();
 setInterval(refreshUserScriptsWarning, 15000);
+refreshRecordingChip().catch(() => {});
+window.addEventListener("focus", () => refreshRecordingChip().catch(() => {}));
+setInterval(() => refreshRecordingChip().catch(() => {}), 15000);

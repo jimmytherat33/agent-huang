@@ -28,7 +28,7 @@ You are not locked to NVIDIA. Agent Huang speaks the OpenAI-compatible API, so y
 
 ## Download
 
-Get the latest build: **[agent-huang.zip](https://github.com/jimmytherat33/agent-huang/releases/download/v0.5.49/agent-huang.zip)** (~4 MB)
+Get the latest build: **[agent-huang.zip](https://github.com/jimmytherat33/agent-huang/releases/download/v0.5.52/agent-huang.zip)** (~4 MB)
 
 ## Install
 
@@ -135,6 +135,17 @@ Durable files are stored in extension storage and shared across every session.
 - Only you can delete shared files. Select individual files with the checkboxes, then use **Delete selected**, or use **Delete all**.
 - Uploaded files can be attached to a page's file input with `upload_file` by passing the shared file name as `sessionFile`; `list_file_inputs` helps find the right input.
 - Existing per-session files are migrated into Shared files automatically.
+
+## Record mode and interaction samples
+
+Record how you use a site once, then let the agent reuse that demonstration as a sample.
+
+- Open **Record** in the header, go to the site you want to demonstrate, and press **Start**. Interact normally: click, type, use keys, navigate, and let the page change. Press **Stop** when done.
+- The recorder captures clicks, typing, key presses, navigation and summarized DOM changes. Password fields are masked; other page content you type or change is recorded, so avoid recording sensitive data.
+- Every recording is archived with the site name, page title, URL, time, duration and event count. A new recording for the same site is **added** to the archive; old samples are never replaced automatically. Delete samples yourself when you no longer need them.
+- On stop, the agent analyzes the sample and writes a description of the workflow, controls and state changes. Use **Analyze** to regenerate it, edit the note field, or **View events** / **Download** to inspect the raw record. Both the agent analysis and your note are included when the sample is loaded into a prompt.
+- Each sample has a **Use in prompt** checkbox. Ticked samples for the current site are injected into the next prompt as workflow examples (not live instructions). The **Samples** chip in the session bar shows how many are loaded for the active site; click **+** to manage them.
+- Samples are stored locally in extension storage. The analysis and prompt injection send the recorded log to your configured model, just like any other agent request.
 
 ## Scheduling
 

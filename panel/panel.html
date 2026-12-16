@@ -16,6 +16,7 @@
       <button id="btn-scripts" title="User scripts">Scripts</button>
       <button id="btn-skills" title="Saved skills">Skills</button>
       <button id="btn-files" title="Session files">Files</button>
+      <button id="btn-recordings" title="Recorded interaction samples">Record</button>
     <button id="btn-memory" title="Global and session memory">Memory</button>
       <button id="btn-scheduled" title="Scheduled events">Scheduled</button>
       <button id="btn-new" title="New session">+ New</button>
@@ -31,6 +32,11 @@
       <span class="skill-chip-label">Skills</span>
       <span id="skills-count" class="skill-count">0</span>
       <button id="btn-skills-open" class="plus-btn" title="Add or remove skills for this session">+</button>
+    </div>
+    <div id="recording-chip" class="skill-chip" hidden title="Recorded interaction samples loaded for this site">
+      <span class="skill-chip-label">Samples</span>
+      <span id="recording-chip-count" class="skill-count">0</span>
+      <button id="btn-recording-chip-open" class="plus-btn" title="Open interaction samples">+</button>
     </div>
   </div>
 
@@ -136,6 +142,22 @@
         <span id="file-msg" class="hint"></span>
       </div>
     </div>
+  </div>
+
+  <div id="recordings-panel" hidden>
+    <div class="logs-head">
+      <span>Interaction Samples <span id="recordings-count" class="skill-count">0</span></span>
+      <span>
+        <button id="btn-recording-start">Start</button>
+        <button id="btn-recording-stop" disabled>Stop</button>
+        <button id="btn-close-recordings">Close</button>
+      </span>
+    </div>
+    <div class="skills-hint">
+      Record how you use a site: clicks, typing, keys, navigation and DOM changes. A new recording for the same site is added to the archive, never replacing old ones. Ticked samples are fed into the next prompt for that site.
+    </div>
+    <div id="recording-msg" class="skills-msg"></div>
+    <div id="recordings-body"></div>
   </div>
 
   <div id="memory-panel" hidden>
