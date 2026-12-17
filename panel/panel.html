@@ -9,34 +9,57 @@
 <body>
   <header>
     <div class="brand"><img class="brand-logo" src="../icons/icon128.png" alt="Agent Huang" /> AGENT HUANG <span id="brand-version" class="version"></span></div>
-    <div class="header-actions">
-      <button id="btn-collapse" title="Toggle tool collapse">Collapse</button>
-      <button id="btn-logs" title="Diagnostics">Logs</button>
-      <button id="btn-actions" title="Quick actions">Actions</button>
-      <button id="btn-scripts" title="User scripts">Scripts</button>
-      <button id="btn-skills" title="Saved skills">Skills</button>
-      <button id="btn-files" title="Session files">Files</button>
-      <button id="btn-recordings" title="Recorded interaction samples">Record</button>
-    <button id="btn-memory" title="Global and session memory">Memory</button>
-      <button id="btn-scheduled" title="Scheduled events">Scheduled</button>
-      <button id="btn-new" title="New session">+ New</button>
-      <button id="btn-options" title="Settings">Settings</button>
-    </div>
+    <nav class="app-menubar" aria-label="Application menu">
+      <div class="menu">
+        <button class="menu-trigger" aria-haspopup="true" aria-expanded="false">View <span class="menu-caret">▾</span></button>
+        <div class="menu-pop" hidden>
+          <button id="btn-memory" role="menuitem">Memory</button>
+          <button id="btn-scheduled" role="menuitem">Scheduled</button>
+          <button id="btn-logs" role="menuitem">Logs</button>
+          <div class="menu-sep"></div>
+          <button id="btn-collapse" role="menuitem">Collapse tool output</button>
+        </div>
+      </div>
+      <div class="menu">
+        <button class="menu-trigger" aria-haspopup="true" aria-expanded="false">Library <span class="menu-caret">▾</span></button>
+        <div class="menu-pop" hidden>
+          <button id="btn-files" role="menuitem">Files</button>
+          <button id="btn-skills" role="menuitem">Skills</button>
+          <button id="btn-scripts" role="menuitem">Scripts</button>
+          <button id="btn-recordings" role="menuitem">Recordings</button>
+        </div>
+      </div>
+      <button id="btn-actions" class="menu-settings" title="Quick Actions">Actions</button>
+      <button id="btn-options" class="menu-settings" title="Settings">Settings</button>
+    </nav>
   </header>
 
   <div class="session-bar">
-    <select id="session-select" title="Session"></select>
-    <button id="btn-clear" class="icon-btn" title="Clear current session">Clear</button>
-    <button id="btn-delete" class="icon-btn danger" title="Delete session">Del</button>
-    <div class="skill-chip" title="Skills loaded in this session">
-      <span class="skill-chip-label">Skills</span>
-      <span id="skills-count" class="skill-count">0</span>
-      <button id="btn-skills-open" class="plus-btn" title="Add or remove skills for this session">+</button>
+    <button id="btn-session-current" class="session-current" title="Open all sessions">
+      <span id="session-current-title" class="session-current-title">Session</span>
+      <span id="session-current-meta" class="session-current-meta"></span>
+    </button>
+    <div class="session-toolbar" role="group" aria-label="Session actions">
+      <button id="btn-new" class="primary" title="Start a new session">+ New</button>
+      <button id="btn-save" title="Save or rename this session">Save</button>
+      <button id="btn-load" title="Load a saved session">Load</button>
     </div>
-    <div id="recording-chip" class="skill-chip" hidden title="Recorded interaction samples loaded for this site">
-      <span class="skill-chip-label">Samples</span>
+    <div class="session-chips">
+      <div class="skill-chip" title="Skills loaded in this session">
+        <span class="skill-chip-label">Skills</span>
+        <span id="skills-count" class="skill-count">0</span>
+        <button id="btn-skills-open" class="plus-btn" title="Add or remove skills for this session">+</button>
+      </div>
+      <div id="page-scripts-chip" class="skill-chip" hidden title="User scripts loaded for this page">
+        <span class="skill-chip-label">Scripts</span>
+        <span id="page-scripts-count" class="skill-count">0</span>
+        <button id="btn-page-scripts-open" class="plus-btn" title="Open user scripts">+</button>
+      </div>
+    <div id="recording-chip" class="skill-chip" hidden title="Recorded interactions loaded for this site">
+      <span class="skill-chip-label">Records</span>
       <span id="recording-chip-count" class="skill-count">0</span>
-      <button id="btn-recording-chip-open" class="plus-btn" title="Open interaction samples">+</button>
+      <button id="btn-recording-chip-open" class="plus-btn" title="Open records">+</button>
+    </div>
     </div>
   </div>
 
@@ -57,7 +80,7 @@
       <span>
         <button id="btn-test-connection">Test connection</button>
         <button id="btn-clear-logs">Clear</button>
-        <button id="btn-close-logs">Close</button>
+        <button id="btn-close-logs" class="panel-x" aria-label="Close">×</button>
       </span>
     </div>
     <div id="logs-body"></div>
@@ -70,7 +93,7 @@
         <button id="btn-skills-add">+ Add</button>
         <button id="btn-skills-import">Import</button>
         <button id="btn-skills-export">Export</button>
-        <button id="btn-close-skills">Close</button>
+        <button id="btn-close-skills" class="panel-x" aria-label="Close">×</button>
       </span>
     </div>
     <div class="skills-hint">
@@ -97,7 +120,7 @@
     <div class="logs-head">
       <span>This Session's Skills <span id="session-skills-count" class="skill-count">0</span></span>
       <span>
-        <button id="btn-close-session-skills">Close</button>
+        <button id="btn-close-session-skills" class="panel-x" aria-label="Close">×</button>
       </span>
     </div>
     <div class="skills-hint">
@@ -112,7 +135,7 @@
       <span>
         <button id="btn-files-new">+ New</button>
         <button id="btn-files-upload">Upload</button>
-        <button id="btn-close-files">Close</button>
+        <button id="btn-close-files" class="panel-x" aria-label="Close">×</button>
       </span>
     </div>
     <input id="file-upload" type="file" multiple hidden />
@@ -146,25 +169,51 @@
 
   <div id="recordings-panel" hidden>
     <div class="logs-head">
-      <span>Interaction Samples <span id="recordings-count" class="skill-count">0</span></span>
+      <span>Records <span id="recordings-count" class="skill-count">0</span></span>
       <span>
         <button id="btn-recording-start">Start</button>
         <button id="btn-recording-stop" disabled>Stop</button>
-        <button id="btn-close-recordings">Close</button>
+        <button id="btn-close-recordings" class="panel-x" aria-label="Close">×</button>
       </span>
     </div>
     <div class="skills-hint">
-      Record how you use a site: clicks, typing, keys, navigation and DOM changes. A new recording for the same site is added to the archive, never replacing old ones. Ticked samples are fed into the next prompt for that site.
+      Record how you use a site: clicks, typing, keys, navigation and DOM changes. A new recording for the same site is added to the archive, never replacing old ones. Ticked records are fed into the next prompt for that site.
     </div>
     <div id="recording-msg" class="skills-msg"></div>
     <div id="recordings-body"></div>
+  </div>
+
+  <div id="sessions-panel" hidden>
+    <div class="logs-head">
+      <span>Sessions <span id="sessions-count" class="skill-count">0</span></span>
+      <span>
+        <button id="btn-sessions-new">+ New</button>
+        <button id="btn-sessions-refresh">Refresh</button>
+        <button id="btn-close-sessions" class="panel-x" aria-label="Close">×</button>
+      </span>
+    </div>
+    <div class="skills-hint">
+      Every session is archived automatically. Open one to continue it, rename it, clear it, or delete it.
+    </div>
+    <div class="sessions-tools">
+      <input id="sessions-search" type="search" placeholder="Search sessions…" />
+      <label class="sessions-sort">Sort
+        <select id="sessions-sort">
+          <option value="recent">Recent</option>
+          <option value="name">Name</option>
+          <option value="messages">Messages</option>
+        </select>
+      </label>
+    </div>
+    <div id="sessions-msg" class="skills-msg"></div>
+    <div id="sessions-body"></div>
   </div>
 
   <div id="memory-panel" hidden>
     <div class="logs-head">
       <span>Memory</span>
       <span>
-        <button id="btn-close-memory">Close</button>
+        <button id="btn-close-memory" class="panel-x" aria-label="Close">×</button>
       </span>
     </div>
     <div class="skills-hint">
@@ -196,6 +245,19 @@
     </div>
   </div>
 
+  <div id="session-modal" class="modal-backdrop" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="session-modal-title">
+      <div class="modal-head">
+        <span id="session-modal-title">Save session</span>
+        <button id="session-modal-close" class="modal-x" aria-label="Close">×</button>
+      </div>
+      <div id="session-modal-text" class="modal-text"></div>
+      <input id="session-modal-input" type="text" maxlength="80" />
+      <div id="session-modal-error" class="modal-error"></div>
+      <div id="session-modal-actions" class="modal-actions"></div>
+    </div>
+  </div>
+
   <div id="toast-wrap" aria-live="polite"></div>
 
   <div id="actions-panel" hidden>
@@ -203,7 +265,7 @@
       <span>Quick Actions <span id="actions-count" class="skill-count">0</span></span>
       <span>
         <button id="btn-actions-add">+ Add</button>
-        <button id="btn-close-actions">Close</button>
+        <button id="btn-close-actions" class="panel-x" aria-label="Close">×</button>
       </span>
     </div>
     <div class="skills-hint">
@@ -232,7 +294,7 @@
       <span>
         <button id="btn-scripts-sync">Sync</button>
         <button id="btn-scripts-add">+ Add</button>
-        <button id="btn-close-scripts">Close</button>
+        <button id="btn-close-scripts" class="panel-x" aria-label="Close">×</button>
       </span>
     </div>
     <div class="skills-hint">

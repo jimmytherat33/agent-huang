@@ -11,14 +11,14 @@ Think of it like Claude, but for your browser. It turns Chrome into a fully auto
 1. **Install** the extension from [Releases](https://github.com/jimmytherat33/agent-huang/releases) and load it in `chrome://extensions`.
 2. **Add your API key** in Settings. The default NVIDIA endpoint works with a free key; any OpenAI-compatible endpoint can be used instead.
 3. **Open the sidebar** and start a session.
-4. **Ask normally** — the agent plans, uses browser tools, and verifies irreversible actions.
-5. **Reuse work** with Actions, Scripts, Skills, Files, and Scheduled events.
+4. **Ask normally** - the agent plans, uses browser tools, and verifies irreversible actions.
+5. **Reuse work** with Actions, Scripts, Skills, Files, Records, and Scheduled events.
 6. **After updating**, reload the extension and refresh any open extension pages.
 
 ## What you need
 
 - **Chrome** (Manifest V3)
-- A **free NVIDIA API key** from [build.nvidia.com](https://build.nvidia.com) → API Keys
+- A **free NVIDIA API key** from [build.nvidia.com](https://build.nvidia.com) -> API Keys
 
 **Agent Huang is free.** You do not pay for the extension; you only need a free NVIDIA API key to power it.
 
@@ -28,7 +28,7 @@ You are not locked to NVIDIA. Agent Huang speaks the OpenAI-compatible API, so y
 
 ## Download
 
-Get the latest build: **[agent-huang.zip](https://github.com/jimmytherat33/agent-huang/releases/download/v0.5.52/agent-huang.zip)** (~4 MB)
+Get the latest build: **[agent-huang.zip](https://github.com/jimmytherat33/agent-huang/releases/download/v0.5.59/agent-huang.zip)** (~4 MB)
 
 ## Install
 
@@ -37,16 +37,32 @@ Get the latest build: **[agent-huang.zip](https://github.com/jimmytherat33/agent
 3. Turn on **Developer mode** (top right).
 4. Click **Load unpacked** and select the unzipped folder.
 5. Pin the Agent Huang icon to your toolbar and open the sidebar.
+6. If you want to run userscripts, open the extension details and enable **Allow User Scripts**.
 
-## How to use
+## The console at a glance
 
-- Click the Agent Huang icon to open the sidebar console.
-- Type what you want done in the composer and hit **Send**.
-- The agent plans step by step and uses browser tools (open, read, click, fill, scroll, run JavaScript, screenshot, download, and more).
-- It verifies after irreversible actions (Send / Post / Submit / Pay / Delete) and tells you if something is UNCONFIRMED.
-- You can stop a run at any time, and queue another message while it is working.
+The sidebar is organized like a small app rather than a wall of buttons.
 
-## Sessions, memory, and compaction
+- **Header menus** - **View** holds Memory, Scheduled, Logs, and the tool-output collapse toggle. **Library** holds Files, Skills, Scripts, and Recordings. **Actions** opens Quick Actions directly, and **Settings** opens the options page.
+- **Session toolbar** - the current session pill shows the active session name, message count, and status. Next to it are **New**, **Save**, and **Load**. Click the pill or **Load** to open the sessions panel.
+- **Context chips** - **Skills** shows how many skills this session uses. **Scripts** shows how many enabled userscripts match the page you are on. **Records** shows how many recorded interaction records are loaded for this site. Each chip has a **+** button that opens its panel.
+- **Panels** - Memory, Scheduled, Logs, Files, Skills, Scripts, Records, Sessions, and Actions open over the console with a distinct border and a small **x** at the top right to close them.
+- **Composer** - type a task and press Enter to send, or Shift+Enter for a new line. While the agent is working, the same button becomes **Queue** and a **Stop** button appears.
+- **Status line** - shows Ready, Thinking, Working, Compacting memory, Retrying, or an error, with elapsed time while a task runs.
+
+## Sessions
+
+Sessions are persistent conversations with their own messages, memory, skills selection, summary, and status. They are saved automatically in extension storage.
+
+- **New** reuses the current session when it is still blank. If the session has work in it, Agent Huang asks whether to **Save & New**, **Discard & New**, or cancel. Discard permanently deletes the previous session before starting the new one.
+- **Save** lets you name or rename the current session. The conversation itself is already stored automatically; the name is what makes it easy to find later.
+- **Load** opens the sessions panel. Every session is archived there and can be searched, sorted by recent/name/message count, opened, renamed, cleared, or deleted.
+- Sessions are titled from the first prompt unless you save a custom name. Older sessions with generic names such as `New session` or `Session 1` display their first prompt or summary preview instead.
+- Deleting the current session switches to the next session, or creates a fresh one when none are left. If the current session is still running, Agent Huang stops it before deleting.
+- Deleting a session does not delete its durable files. Session files are archived with the session record, and shared files are global.
+- The session list refreshes automatically, so newly created and scheduled sessions appear without switching the current one.
+
+## Memory and compaction
 
 Memory has three tiers:
 
@@ -63,8 +79,6 @@ Other behavior:
 - `memory_search` splits camelCase and snake_case identifiers, so queries like "deploy target" match `DeployTarget` and "launch code" matches `launch_code`.
 - Auto-recall blends recent user intent, the last answer, and the live page, so a bare "continue" can still recover compacted facts.
 - Auto-generated summaries and memory redact obvious credentials (API keys, bearer tokens, `password=...`) before storage.
-- The session dropdown refreshes automatically, so newly created and scheduled sessions appear without deleting or switching the current one.
-- Deleting a session does not delete its durable files.
 
 ## Browser control
 
@@ -84,14 +98,14 @@ For irreversible actions it re-reads the page afterward and confirms the real re
 
 Skills are reusable instructions for repeatable flows: posting to a forum, passing a widget, a site's multi-step checkout, or any workflow with exact selectors and things not to click.
 
-- Create, edit, and delete skills in the **Skills** tab or by asking the agent.
+- Create, edit, and delete skills in **Library -> Skills** or by asking the agent.
 - Import and export the skill library as JSON.
-- Enable skills per session so the agent only loads what it needs.
+- Enable skills per session so the agent only loads what it needs; the **Skills** chip in the session toolbar opens that selection.
 - Skills can be scheduled with an event, or the agent can save/update one from chat.
 
 ## Quick Actions
 
-Quick Actions are one-click messages. Open **Actions** in the header and click any action to send it immediately.
+Quick Actions are one-click messages. Click **Actions** in the header and choose an action to send it immediately.
 
 ![Quick actions list](quickaction1.png)
 
@@ -105,13 +119,15 @@ Quick Actions are one-click messages. Open **Actions** in the header and click a
 
 ![Reordering quick actions](quickaction3.png)
 
-## User Scripts (Tampermonkey support)
+## User scripts (Tampermonkey support)
 
 Agent Huang includes a userscript manager. Paste scripts you already use in Tampermonkey or Greasemonkey, or have the agent create, edit, enable, disable, export, and run them.
 
 ![User scripts panel](scripts.png)
 
 - Scripts run automatically on matching pages, including cross-origin iframes when **All frames** is on.
+- The **Scripts** chip next to Skills and Records shows how many enabled userscripts match the current tab. Hover it for the script names, or click **+** to open the Scripts panel.
+- Matching scripts are marked **ON PAGE** in the Scripts panel, so you can see exactly which ones are loaded for the site you are on.
 - Metadata parsing supports `@name`, `@match`, `@include`, `@exclude`, `@grant`, `@require`, `@run-at`, and `@noframes`.
 - Choose the `MAIN` world for page globals or `ISOLATED` (`USER_SCRIPT`) for the extension context.
 - Common `GM_*` APIs are shimmed: value storage, `GM_addStyle`, clipboard, notifications, `GM_openInTab`, logging, and a fetch-based `GM_xmlhttpRequest`.
@@ -121,13 +137,23 @@ Agent Huang includes a userscript manager. Paste scripts you already use in Tamp
 - Errors appear in the Scripts panel with a copy-to-clipboard button.
 - Chrome requires **Allow User Scripts** on the extension details page. If it is off, Agent Huang shows a red warning.
 
+## Records
 
+Record how you use a site once, then let the agent reuse that demonstration as context.
+
+- Open **Library -> Recordings**, go to the site you want to demonstrate, and press **Start**. Interact normally: click, type, use keys, navigate, and let the page change. Press **Stop** when done.
+- The recorder captures clicks, typing, key presses, navigation and summarized DOM changes. Password fields are masked; other page content you type or change is recorded, so avoid recording sensitive data.
+- Every recording is archived with the site name, page title, URL, time, duration and event count. A new recording for the same site is **added** to the archive; old records are never replaced automatically. Delete records yourself when you no longer need them.
+- On stop, the agent analyzes the record and writes a description of the workflow, controls and state changes. Use **Analyze** to regenerate it, edit the note field, or **View events** / **Download** to inspect the raw record. Both the agent analysis and your note are included when the record is loaded into a prompt.
+- Each record has a **Use in prompt** checkbox. Ticked records for the current site are injected into the next prompt as workflow examples (not live instructions). The **Records** chip in the session toolbar shows how many are loaded for the active site; click **+** to manage them.
+- Records are collapsed rows by default. Click a row to expand its analysis, note and actions; click it again to collapse it.
+- Records are stored locally in extension storage. The analysis and prompt injection send the recorded log to your configured model, just like any other agent request.
 
 ## Shared files and uploads
 
 Durable files are stored in extension storage and shared across every session.
 
-- **Files → Shared files** shows everything available to the agent.
+- **Library -> Files** shows everything available to the agent.
 - Upload any file type with **Upload**: text, Markdown, JSON, CSV, code, images, PDFs, ZIPs, EXEs, and more.
 - Text-like files are stored as text. Binary files are stored as base64 with their MIME type.
 - The agent can list, search, and read text files from any session. For binary files it gets metadata instead of dumping base64 into the model context.
@@ -136,32 +162,21 @@ Durable files are stored in extension storage and shared across every session.
 - Uploaded files can be attached to a page's file input with `upload_file` by passing the shared file name as `sessionFile`; `list_file_inputs` helps find the right input.
 - Existing per-session files are migrated into Shared files automatically.
 
-## Record mode and interaction samples
-
-Record how you use a site once, then let the agent reuse that demonstration as a sample.
-
-- Open **Record** in the header, go to the site you want to demonstrate, and press **Start**. Interact normally: click, type, use keys, navigate, and let the page change. Press **Stop** when done.
-- The recorder captures clicks, typing, key presses, navigation and summarized DOM changes. Password fields are masked; other page content you type or change is recorded, so avoid recording sensitive data.
-- Every recording is archived with the site name, page title, URL, time, duration and event count. A new recording for the same site is **added** to the archive; old samples are never replaced automatically. Delete samples yourself when you no longer need them.
-- On stop, the agent analyzes the sample and writes a description of the workflow, controls and state changes. Use **Analyze** to regenerate it, edit the note field, or **View events** / **Download** to inspect the raw record. Both the agent analysis and your note are included when the sample is loaded into a prompt.
-- Each sample has a **Use in prompt** checkbox. Ticked samples for the current site are injected into the next prompt as workflow examples (not live instructions). The **Samples** chip in the session bar shows how many are loaded for the active site; click **+** to manage them.
-- Samples are stored locally in extension storage. The analysis and prompt injection send the recorded log to your configured model, just like any other agent request.
-
 ## Scheduling
 
 Use **schedule_event** to run an agent on a schedule: every N minutes, or once at a specific time.
 
-- Manage events in the **Scheduled** tab or entirely from chat.
+- Manage events in **View -> Scheduled** or entirely from chat.
 - Events run in the background without taking focus from your current tab.
 - New events inherit the session they were created from, so they see the same shared files and context.
 - Scheduled runs reuse durable files: read the file first, append only new items, and skip duplicates.
-- Running events show a green **RUNNING** badge, the Scheduled button turns green while anything is running, and you get a toast when an event starts running again.
+- Running events show a green **RUNNING** badge, the Scheduled menu item turns green while anything is running, and you get a toast when an event starts running again.
 - You can save, enable/disable, remove, or run an event immediately; each action reports success or failure with a toast.
 - Scheduled runs cannot create or modify scheduled events.
 
 ## Just ask: skills & schedules by chat
 
-You do not have to touch the **Skills** or **Scheduled** tabs. Tell the agent in the composer and it calls the same tools the GUI uses.
+You do not have to touch the **Skills** or **Scheduled** panels. Tell the agent in the composer and it calls the same tools the GUI uses.
 
 **Save or update a skill**
 
@@ -200,6 +215,7 @@ The agent can create and download text, URLs, text or binary files, and PDFs. It
 - Transient API failures are retried with visible countdowns.
 - HTTP 503 "content safety screening is temporarily unavailable" is treated as a provider-side outage, not a rate limit: retries are capped and the agent reports the problem instead of looping forever.
 - Tool arguments are normalized, including Unicode digits and homoglyph tab IDs, and coordinate clicks snap to the center of the real element.
+- Repeated probes are blocked with a nudge instead of ending the run, so the agent keeps its progress and can change strategy.
 - After Send / Post / Submit / Pay / Delete, the agent re-reads the page and reports UNCONFIRMED if it cannot verify the result.
 
 ## Settings
@@ -214,7 +230,7 @@ Agent Huang acts fast and can click Submit / Pay / Delete / Send faster than a h
 
 | Feature | Agent Huang | Paid browser agents (typical) |
 | :--- | :--- | :--- |
-| **Cost** | Free to use ($0); bring a free NVIDIA API key or any compatible key | $20–$200/month subscriptions or metered per-task credits |
+| **Cost** | Free to use ($0); bring a free NVIDIA API key or any compatible key | $20-$200/month subscriptions or metered per-task credits |
 | **Architecture** | Browser-native Chrome Manifest V3 sidebar extension | Cloud VMs, hosted browsers, desktop apps, or server-backed extensions |
 | **Supported models** | Any OpenAI-compatible endpoint (NVIDIA, OpenAI, Claude, Gemini, local) | Often locked to a single vendor's models |
 | **Automation features** | Tampermonkey-compatible userscripts, scheduler, reusable skills, shared files, quick actions | Usually chat-only, or requires separate automation tools |
@@ -263,17 +279,17 @@ Supported providers include NVIDIA NIM (free API tier), OpenAI, Anthropic Claude
 | Agent | Type | Cost/month | Footprint | Cold start | Uses existing logins | Userscripts + cross-origin iframes | Built-in scheduler | Rolling compaction |
 | :--- | :--- | ---: | ---: | ---: | :---: | :---: | :---: | :---: |
 | **Agent Huang** | Browser-native sidebar extension (MV3) | $0 | ~4 MB | 150 ms | Yes | Yes | Yes | Yes |
-| Desktop CLI agents (e.g., Claude Code, Codex CLI) | Local terminal / Node / Python | $20 | ~180 MB | 1,800 ms | No | No | No | Yes |
-| Cloud browser agents (e.g., Operator-style SaaS) | Remote VM / streamed browser | $200 | 0 MB local | 4,500 ms | No | No | No | No |
-| Proprietary browser extensions (e.g., Claude in Chrome) | Vendor-locked extension | $20 | ~15 MB | 600 ms | Yes | No | No | No |
+| Desktop CLI agents (e.g. Claude Code, Codex CLI) | Local terminal / Node / Python | $20 | ~180 MB | 1,800 ms | No | No | No | Yes |
+| Cloud browser agents (e.g. Operator-style SaaS) | Remote VM / streamed browser | $200 | 0 MB local | 4,500 ms | No | No | No | No |
+| Proprietary browser extensions (e.g. Claude in Chrome) | Vendor-locked extension | $20 | ~15 MB | 600 ms | Yes | No | No | No |
 
 ### Relative to Agent Huang
 
 | Competitor | Cost savings | Footprint reduction | Cold-start speedup |
 | :--- | ---: | ---: | ---: |
-| Desktop CLI agents | 100% | 97.8% | 12× |
-| Cloud browser agents | 100% | n/a | 30× |
-| Proprietary browser extensions | 100% | 73.3% | 4× |
+| Desktop CLI agents | 100% | 97.8% | 12x |
+| Cloud browser agents | 100% | n/a | 30x |
+| Proprietary browser extensions | 100% | 73.3% | 4x |
 
 ### Cold-start latency
 
@@ -321,7 +337,7 @@ No. API keys, skills, userscripts, scheduled jobs, and shared files are stored l
 Yes. Paste a userscript with its `==UserScript==` metadata block into the Scripts editor. Agent Huang parses `@name`, `@match`, `@include`, `@exclude`, `@grant`, `@require`, `@run-at`, and `@noframes`, and provides shims for common `GM_*` APIs. Scripts can also be exported back to `.user.js` form.
 
 ### Why do I need to enable "Allow User Scripts"?
-Chrome requires an explicit user setting before an extension may register third-party code. Open `chrome://extensions` → Agent Huang → Details and enable **Allow User Scripts**. Firefox treats it as an optional permission; use the **Grant** button in the Scripts panel.
+Chrome requires an explicit user setting before an extension may register third-party code. Open `chrome://extensions` -> Agent Huang -> Details and enable **Allow User Scripts**. Firefox treats it as an optional permission; use the **Grant** button in the Scripts panel.
 
 ### Can it access cross-origin iframes?
 Yes for extension-injected code: `list_frames` finds frame IDs and `run_js` can target a specific `frameId` when the extension has host permission. Ordinary page JavaScript still cannot bypass the same-origin policy.
@@ -330,7 +346,7 @@ Yes for extension-injected code: `list_frames` finds frame IDs and `run_js` can 
 Yes. Shared files are global across sessions and are not removed when a session is deleted. Only you can delete them from the Files panel, individually or with **Delete selected** / **Delete all**.
 
 ### Can it run tasks on a schedule?
-Yes. Ask in chat or use the **Scheduled** tab. Events run in the background without taking focus, can reuse your shared files, and show running state and notifications.
+Yes. Ask in chat or use **View -> Scheduled**. Events run in the background without taking focus, can reuse your shared files, and show running state and notifications.
 
 ### Is Agent Huang open source?
 The source is publicly available on GitHub. Check the repository for its current license terms.
@@ -339,17 +355,17 @@ The source is publicly available on GitHub. Check the repository for its current
 
 Point Agent Huang at a page it has never seen and it works out the controls for itself: reading the DOM, running JavaScript, clicking, and verifying state, then keeps going. These are real runs on arbitrary sites:
 
-**Chess** — playing White against the Novice AI on [jschess.org](https://www.jschess.org/chess/ai). It read the board squares and pieces, computed move targets, and held its own into the middlegame.
+**Chess** - playing White against the Novice AI on [jschess.org](https://www.jschess.org/chess/ai). It read the board squares and pieces, computed move targets, and held its own into the middlegame.
 
 ![Agent Huang playing chess against the Novice AI](chess.png)
 
-**Poker** — playing a hand on a plain CSS/JS poker table. It read the pot, its hole cards, and the board, then reasoned about calling to see the river.
+**Poker** - playing a hand on a plain CSS/JS poker table. It read the pot, its hole cards, and the board, then reasoned about calling to see the river.
 
 ![Agent Huang playing poker in the browser](poker.png)
 
 **2048** - solving the 2048 game in the browser. [Watch Agent Huang solve 2048](https://www.youtube.com/watch?v=dgbvyEyDWTQ).
 
-**Email & socials** — working an inbox: reading messages, triaging them, and drafting replies. The same pattern covers social feeds, DMs, and any repetitive inbox or posting flow you want automated.
+**Email & socials** - working an inbox: reading messages, triaging them, and drafting replies. The same pattern covers social feeds, DMs, and any repetitive inbox or posting flow you want automated.
 
 ![Agent Huang handling email in the browser](email.png)
 

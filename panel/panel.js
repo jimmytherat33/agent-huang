@@ -2,7 +2,6 @@ const $ = (id) => document.getElementById(id);
 const stream = $("stream");
 const queueBar = $("queue-bar");
 const scrollLockBtn = $("btn-scroll-lock");
-const select = $("session-select");
 const input = $("input");
 const sendBtn = $("btn-send");
 const stopBtn = $("btn-stop");
@@ -60,6 +59,28 @@ function escapeHtml(s) {
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
   }[c]));
 }
+
+function closeMenus() {
+  for (const menu of document.querySelectorAll(".menu")) {
+    const trigger = menu.querySelector(".menu-trigger");
+    const pop = menu.querySelector(".menu-pop");
+    if (trigger) trigger.setAttribute("aria-expanded", "false");
+    if (pop) pop.hidden = true;
+  }
+}
+for (const menu of document.querySelectorAll(".menu")) {
+  const trigger = menu.querySelector(".menu-trigger");
+  const pop = menu.querySelector(".menu-pop");
+  trigger.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const willOpen = pop.hidden;
+    closeMenus();
+    if (willOpen) { pop.hidden = false; trigger.setAttribute("aria-expanded", "true"); }
+  });
+  pop.addEventListener("click", (e) => { if (e.target.closest("button")) closeMenus(); });
+}
+document.addEventListener("click", (e) => { if (!e.target.closest(".menu")) closeMenus(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenus(); });
 
 function addCopyBtn(div, textOrFn) {
   const btn = document.createElement("button");
@@ -328,46 +349,367 @@ function renderMessage(m) {
   return div;
 }
 
-async function loadSessions(keepCurrent) {
+const sessionsPanel = $("sessions-panel");
+const sessionsBody = $("sessions-body");
+let sessionsSearch = "";
+let sessionsSort = "recent";
+let lastSessionSig = "";
+
+function sessionSig(list) {
+  return (list || []).map((s) => [s.id, s.title, s.status, s.messageCount, s.updatedAt].join(":")).join("|");
+}
+
+function timeAgo(ts) {
+  const n = Number(ts) || 0;
+  if (!n) return "unknown";
+  const diff = Math.max(0, Date.now() - n);
+  if (diff < 60000) return "just now";
+  if (diff < 3600000) return Math.floor(diff / 60000) + "m ago";
+  if (diff < 86400000) return Math.floor(diff / 3600000) + "h ago";
+  if (diff < 604800000) return Math.floor(diff / 86400000) + "d ago";
+  return new Date(n).toLocaleDateString();
+}
+
+function sessionName(s) {
+  const title = String((s && s.title) || "").trim();
+  if (title && title !== "New session" && !/^Session \d+$/.test(title)) return title;
+  let preview = String((s && s.preview) || "").trim();
+  if (!preview && s && Array.isArray(s.messages)) {
+    const firstUser = s.messages.find((m) => m.role === "user" && String(m.content || "").trim());
+    if (firstUser) preview = String(firstUser.content).replace(/\s+/g, " ").trim().slice(0, 90);
+  }
+  return preview || title || "Untitled session";
+}
+
+function updateSessionHeader(session) {
+  const title = sessionName(session);
+  const count = session ? (Array.isArray(session.messages) ? session.messages.length : Number(session.messageCount) || 0) : 0;
+  const status = (session && session.status) || "idle";
+  const titleEl = $("session-current-title");
+  const metaEl = $("session-current-meta");
+  if (titleEl) titleEl.textContent = title;
+  if (metaEl) metaEl.textContent = `${count} msg${count === 1 ? "" : "s"} · ${status}`;
+  const btn = $("btn-session-current");
+  if (btn) btn.title = `${title} · open all sessions`;
+}
+
+async function loadSessions() {
   const res = await send({ type: "list-sessions" });
   sessionsCache = res.sessions || [];
   const active = await send({ type: "get-session" });
   currentId = active.session.id;
-  select.innerHTML = "";
-  for (const s of sessionsCache) {
-    const opt = document.createElement("option");
-    opt.value = s.id;
-    opt.textContent = `${s.title}${s.status === "running" ? " (running)" : ""} · ${s.messageCount} msgs`;
-    select.appendChild(opt);
-  }
-  select.value = currentId;
+  lastSessionSig = sessionSig(sessionsCache);
+  updateSessionHeader(active.session);
   return active.session;
 }
 
-let lastSessionSig = "";
 async function refreshSessionOptions() {
   try {
     const res = await send({ type: "list-sessions" });
     const sessions = res.sessions || [];
-    const sig = sessions.map((s) => [s.id, s.title, s.status, s.messageCount].join(":")).join("|");
+    const sig = sessionSig(sessions);
     if (sig === lastSessionSig) return;
     lastSessionSig = sig;
     sessionsCache = sessions;
-    const keep = select.value || currentId;
-    select.innerHTML = "";
-    for (const s of sessionsCache) {
-      const opt = document.createElement("option");
-      opt.value = s.id;
-      opt.textContent = `${s.title}${s.status === "running" ? " (running)" : ""} · ${s.messageCount} msgs`;
-      select.appendChild(opt);
-    }
-    select.value = keep;
+    const current = sessions.find((s) => s.id === currentId);
+    if (current) updateSessionHeader(current);
+    if (!sessionsPanel.hidden && document.activeElement !== $("sessions-search")) renderSessionsPanel();
   } catch (e) {}
 }
 setInterval(() => {
-  if (document.activeElement !== select && !document.hidden) refreshSessionOptions();
+  if (!document.hidden) refreshSessionOptions();
 }, 5000);
 window.addEventListener("focus", refreshSessionOptions);
+
+const sessionModal = $("session-modal");
+const sessionModalInput = $("session-modal-input");
+
+function closeSessionModal() {
+  sessionModal.hidden = true;
+  $("session-modal-actions").innerHTML = "";
+}
+
+function openSessionModal(opts) {
+  $("session-modal-title").textContent = opts.title || "Session";
+  $("session-modal-text").textContent = opts.text || "";
+  sessionModalInput.hidden = !opts.input;
+  sessionModalInput.value = opts.value || "";
+  $("session-modal-error").textContent = "";
+  const actionsEl = $("session-modal-actions");
+  actionsEl.innerHTML = "";
+  for (const action of opts.actions || []) {
+    const btn = document.createElement("button");
+    btn.textContent = action.label;
+    if (action.kind) btn.className = action.kind;
+    btn.addEventListener("click", async () => {
+      if (!action.onClick) { closeSessionModal(); return; }
+      btn.disabled = true;
+      try {
+        const result = await action.onClick(sessionModalInput.value.trim());
+        if (result !== false) closeSessionModal();
+      } catch (e) {
+        $("session-modal-error").textContent = e.message || String(e);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+    actionsEl.appendChild(btn);
+  }
+  sessionModal.hidden = false;
+  if (opts.input) {
+    setTimeout(() => { sessionModalInput.focus(); sessionModalInput.select(); }, 0);
+  }
+}
+
+$("session-modal-close").addEventListener("click", closeSessionModal);
+sessionModal.addEventListener("click", (e) => { if (e.target === sessionModal) closeSessionModal(); });
+sessionModalInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    const primary = $("session-modal-actions").querySelector("button.primary");
+    if (primary) primary.click();
+  }
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  if (!sessionModal.hidden) closeSessionModal();
+  else if (!sessionsPanel.hidden) sessionsPanel.hidden = true;
+});
+
+async function afterSessionSwitch() {
+  clearQueueBar();
+  rendered = -1;
+  await loadSessions();
+  await renderSession(true);
+  await refreshSkillCount();
+  if (!$("session-skills-panel").hidden) await refreshSessionSkills();
+  if (!$("files-panel").hidden) await refreshFiles();
+  if (!$("memory-panel").hidden) await refreshMemoryPanel().catch(() => {});
+  refreshRecordingChip().catch(() => {});
+}
+
+async function stopCurrentSessionIfRunning() {
+  const current = sessionsCache.find((s) => s.id === currentId);
+  if (!current || current.status !== "running") return;
+  await send({ type: "stop" });
+  for (let i = 0; i < 20; i++) {
+    await new Promise((r) => setTimeout(r, 100));
+    const ping = await send({ type: "ping", sessionId: currentId }).catch(() => null);
+    if (ping && ping.running === false) break;
+  }
+}
+
+async function createNewSession(opts = {}) {
+  if (opts.discardPrevious && currentId) {
+    await stopCurrentSessionIfRunning();
+    await send({ type: "delete-session", id: currentId });
+  }
+  await send({ type: "new-session", title: "New session" });
+  sessionsPanel.hidden = true;
+  await afterSessionSwitch();
+  input.focus();
+}
+
+async function startNewSession() {
+  const res = await send({ type: "get-session", id: currentId });
+  const session = res.session;
+  const hasWork = session && ((session.messages || []).length || session.summary || session.memory || session.status === "running");
+  if (!hasWork) {
+    // Reuse the current blank session instead of piling up empty ones.
+    sessionsPanel.hidden = true;
+    await loadSessions();
+    await renderSession(true);
+    input.focus();
+    return;
+  }
+  openSessionModal({
+    title: "Start a new session?",
+    text: "Save a clear name to keep this session in the archive, or discard it and start fresh.",
+    input: true,
+    value: sessionName(session),
+    actions: [
+      { label: "Save & New", kind: "primary", onClick: async (value) => { await saveSessionTitle(currentId, value || sessionName(session)); await createNewSession(); } },
+      { label: "Discard & New", kind: "danger", onClick: () => createNewSession({ discardPrevious: true }) },
+      { label: "Cancel" },
+    ],
+  });
+}
+
+async function saveSessionTitle(id, value) {
+  const title = String(value || "").trim();
+  if (!title) throw new Error("Session name is required");
+  const res = await send({ type: "rename-session", id, title });
+  if (!res || !res.ok) throw new Error((res && res.error) || "Could not save session");
+  return res.session;
+}
+
+async function openSaveSessionDialog(session) {
+  openSessionModal({
+    title: "Save session",
+    text: "Sessions are stored automatically. A clear name makes this one easy to find in Load.",
+    input: true,
+    value: sessionName(session),
+    actions: [
+      {
+        label: "Save", kind: "primary",
+        onClick: async (value) => {
+          await saveSessionTitle(session.id, value);
+          showToast("Session saved");
+          await loadSessions();
+          if (!sessionsPanel.hidden) renderSessionsPanel();
+        },
+      },
+      { label: "Cancel" },
+    ],
+  });
+}
+
+async function openSession(id) {
+  await send({ type: "set-active", id });
+  currentId = id;
+  sessionsPanel.hidden = true;
+  await afterSessionSwitch();
+}
+
+function openRenameSessionDialog(session) {
+  openSessionModal({
+    title: "Rename session",
+    text: "Choose a name for this session.",
+    input: true,
+    value: sessionName(session),
+    actions: [
+      {
+        label: "Rename", kind: "primary",
+        onClick: async (value) => {
+          await saveSessionTitle(session.id, value);
+          await loadSessions();
+          renderSessionsPanel();
+          showToast("Session renamed");
+        },
+      },
+      { label: "Cancel" },
+    ],
+  });
+}
+
+function openDeleteSessionDialog(session) {
+  openSessionModal({
+    title: "Delete session?",
+    text: `"${sessionName(session)}" and its messages will be deleted. Shared files are kept.`,
+    actions: [
+      {
+        label: "Delete", kind: "danger",
+        onClick: async () => {
+          if (session.id === currentId) await stopCurrentSessionIfRunning();
+          await send({ type: "delete-session", id: session.id });
+          const wasCurrent = session.id === currentId;
+          await loadSessions();
+          if (wasCurrent) await afterSessionSwitch();
+          renderSessionsPanel();
+          showToast("Session deleted");
+        },
+      },
+      { label: "Cancel" },
+    ],
+  });
+}
+
+function openClearSessionDialog(session) {
+  openSessionModal({
+    title: "Clear session?",
+    text: `All messages and memory in "${sessionName(session)}" will be removed. The session stays in the archive.`,
+    actions: [
+      {
+        label: "Clear", kind: "danger",
+        onClick: async () => {
+          await send({ type: "clear-session", id: session.id });
+          if (session.id === currentId) await afterSessionSwitch();
+          else await loadSessions();
+          renderSessionsPanel();
+          showToast("Session cleared");
+        },
+      },
+      { label: "Cancel" },
+    ],
+  });
+}
+
+function renderSessionsPanel() {
+  const query = sessionsSearch.trim().toLowerCase();
+  let list = sessionsCache.filter((s) => !query || String(s.title || "").toLowerCase().includes(query));
+  if (sessionsSort === "name") list = list.slice().sort((a, b) => String(a.title).localeCompare(String(b.title)));
+  else if (sessionsSort === "messages") list = list.slice().sort((a, b) => (b.messageCount || 0) - (a.messageCount || 0));
+  else list = list.slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  $("sessions-count").textContent = String(list.length);
+  sessionsBody.innerHTML = "";
+  if (!list.length) {
+    const empty = document.createElement("div");
+    empty.className = "skills-empty";
+    empty.textContent = query ? "No sessions match that search." : "No sessions yet. Click + New to start one.";
+    sessionsBody.appendChild(empty);
+    return;
+  }
+  for (const s of list) sessionsBody.appendChild(sessionCard(s));
+}
+
+function sessionCard(s) {
+  const card = document.createElement("div");
+  card.className = "session-card" + (s.id === currentId ? " current" : "");
+  const main = document.createElement("div");
+  main.className = "session-card-main";
+  const badges = [
+    s.id === currentId ? `<span class="session-badge current">current</span>` : "",
+    s.status === "running" ? `<span class="session-badge running">running</span>` : "",
+  ].join("");
+  main.innerHTML = `<div class="session-card-title">${escapeHtml(sessionName(s))}</div>
+    <div class="session-card-meta"><span>${s.messageCount || 0} msg${(s.messageCount || 0) === 1 ? "" : "s"}</span><span>${escapeHtml(timeAgo(s.updatedAt))}</span>${badges}</div>`;
+  const actions = document.createElement("div");
+  actions.className = "session-card-actions";
+  const mk = (label, cls, fn) => {
+    const b = document.createElement("button");
+    b.textContent = label;
+    if (cls) b.className = cls;
+    b.addEventListener("click", fn);
+    actions.appendChild(b);
+    return b;
+  };
+  if (s.id !== currentId) mk("Open", "open", () => openSession(s.id).catch((e) => showToast(e.message, "error")));
+  mk("Rename", "", () => openRenameSessionDialog(s));
+  if (s.status !== "running") mk("Clear", "", () => openClearSessionDialog(s));
+  mk("Delete", "danger", () => openDeleteSessionDialog(s));
+  card.appendChild(main);
+  card.appendChild(actions);
+  return card;
+}
+
+async function openSessionsPanel() {
+  for (const id of ["logs-panel", "skills-panel", "session-skills-panel", "files-panel", "recordings-panel", "memory-panel", "actions-panel", "scripts-panel"]) {
+    const el = $(id);
+    if (el) el.hidden = true;
+  }
+  sessionsPanel.hidden = false;
+  $("sessions-msg").textContent = "";
+  await loadSessions();
+  renderSessionsPanel();
+  $("sessions-search").focus();
+}
+
+$("btn-session-current").addEventListener("click", () => openSessionsPanel().catch((e) => showToast(e.message, "error")));
+$("btn-load").addEventListener("click", () => openSessionsPanel().catch((e) => showToast(e.message, "error")));
+$("btn-new").addEventListener("click", () => startNewSession().catch((e) => showToast(e.message, "error")));
+$("btn-save").addEventListener("click", async () => {
+  const res = await send({ type: "get-session", id: currentId });
+  openSaveSessionDialog(res.session);
+});
+$("btn-sessions-new").addEventListener("click", () => startNewSession().catch((e) => showToast(e.message, "error")));
+$("btn-sessions-refresh").addEventListener("click", async () => { await loadSessions(); renderSessionsPanel(); });
+$("btn-close-sessions").addEventListener("click", () => { sessionsPanel.hidden = true; });
+$("sessions-search").addEventListener("input", () => { sessionsSearch = $("sessions-search").value; renderSessionsPanel(); });
+$("sessions-sort").addEventListener("change", () => { sessionsSort = $("sessions-sort").value; renderSessionsPanel(); });
+document.querySelector("header").addEventListener("click", (e) => {
+  if (e.target.closest("button") && !sessionsPanel.hidden) sessionsPanel.hidden = true;
+});
+
 async function renderSession(force) {
   const res = await send({ type: "get-session", id: currentId });
   const session = res.session;
@@ -510,7 +852,7 @@ async function submit() {
   if (!busy) setWorking();
   const res = await send({ type: "prompt", text });
   if (res && res.sessionId) currentId = res.sessionId;
-  if (res && res.recordingSamples) showToast(`${res.recordingSamples} recorded sample(s) included`);
+  if (res && res.recordingSamples) showToast(`${res.recordingSamples} saved record(s) included`);
   refreshRecordingChip().catch(() => {});
   if (res && res.queued) {
     // The agent is busy; this message was queued and will run when it finishes.
@@ -563,46 +905,6 @@ async function refreshScheduledBadge() {
 refreshScheduledBadge();
 setInterval(refreshScheduledBadge, 5000);
 
-$("btn-new").addEventListener("click", async () => {
-  await send({ type: "new-session", title: "Session " + (sessionsCache.length + 1) });
-  clearQueueBar();
-  rendered = -1;
-  await loadSessions();
-  await renderSession(true);
-  await refreshSkillCount();
-  if (!sessionSkillsPanel.hidden) await refreshSessionSkills();
-  if (!filesPanel.hidden) await refreshFiles();
-  if (!memoryPanel.hidden) await refreshMemoryPanel().catch(() => {});
-  input.focus();
-});
-
-select.addEventListener("change", async () => {
-  await send({ type: "set-active", id: select.value });
-  currentId = select.value;
-  clearQueueBar();
-  rendered = -1;
-  await renderSession(true);
-  await refreshSkillCount();
-  if (!sessionSkillsPanel.hidden) await refreshSessionSkills();
-  if (!filesPanel.hidden) await refreshFiles();
-  if (!memoryPanel.hidden) await refreshMemoryPanel().catch(() => {});
-});
-
-$("btn-clear").addEventListener("click", async () => {
-  await send({ type: "clear-session", id: currentId });
-  clearQueueBar();
-  rendered = -1;
-  await renderSession(true);
-});
-
-$("btn-delete").addEventListener("click", async () => {
-  await send({ type: "delete-session", id: currentId });
-  clearQueueBar();
-  rendered = -1;
-  await loadSessions();
-  await renderSession(true);
-});
-
 $("btn-options").addEventListener("click", () => {
   chrome.runtime.openOptionsPage();
 });
@@ -610,7 +912,7 @@ $("btn-options").addEventListener("click", () => {
 function updateCollapseBtn() {
   const btn = $("btn-collapse");
   if (!btn) return;
-  btn.textContent = collapseTools ? "Expand" : "Collapse";
+  btn.textContent = collapseTools ? "Expand tool output" : "Collapse tool output";
   btn.title = collapseTools ? "Show full tool output" : "Collapse tool output";
 }
 
@@ -683,7 +985,7 @@ function skillToast(text, kind) {
 }
 
 function currentSessionId() {
-  return $("session-select").value || null;
+  return currentId || null;
 }
 
 function skillRow(s, opts) {
@@ -1240,9 +1542,9 @@ async function refreshRecordingChip() {
     $("recording-chip-count").textContent = String(enabled.length);
     chip.hidden = enabled.length === 0 && active.length === 0;
     chip.title = active.length
-      ? `Recording ${site} now. ${enabled.length} saved sample(s) loaded for prompts.`
+    ? `Recording ${site} now. ${enabled.length} saved record(s) loaded for prompts.`
       : enabled.length
-        ? `${enabled.length} recorded sample(s) loaded for ${site}; they are fed into prompts for this site.`
+    ? `${enabled.length} saved record(s) loaded for ${site}; they are fed into prompts for this site.`
         : "";
   } catch (e) {
     chip.hidden = true;
@@ -1279,20 +1581,24 @@ function recordingEventLines(events, max) {
 }
 function recordingCard(rec) {
   const card = document.createElement("div");
-  card.className = "skill-card recording-card";
+  card.className = "skill-card recording-card collapsed";
   const head = document.createElement("div");
   head.className = "skill-head";
+  const caret = document.createElement("span");
+  caret.className = "skill-caret";
+  caret.textContent = "▸";
   const cb = document.createElement("input");
   cb.type = "checkbox";
   cb.className = "skill-toggle";
-  cb.title = "Feed this sample into prompts for this site";
+  cb.title = "Feed this record into prompts for this site";
   cb.checked = rec.enabled !== false;
+  cb.addEventListener("click", (e) => e.stopPropagation());
   cb.addEventListener("change", async () => {
     try {
       const res = await send({ type: "recording-update", id: rec.id, patch: { enabled: cb.checked } });
       if (!res.ok) throw new Error(res.error || "update failed");
       rec.enabled = cb.checked;
-      showToast(cb.checked ? "Sample will be used in prompts" : "Sample disabled");
+      showToast(cb.checked ? "Record will be used in prompts" : "Record disabled");
     } catch (e) {
       cb.checked = !cb.checked;
       showToast(e.message, "error");
@@ -1304,7 +1610,7 @@ function recordingCard(rec) {
   const badge = document.createElement("span");
   badge.className = "skill-badge";
   badge.textContent = rec.status === "recording" ? "REC" : (rec.enabled !== false ? "USE" : "OFF");
-  head.append(cb, title, badge);
+  head.append(cb, caret, title, badge);
 
   const meta = document.createElement("div");
   meta.className = "skills-group recording-meta";
@@ -1318,7 +1624,7 @@ function recordingCard(rec) {
   const note = document.createElement("textarea");
   note.className = "recording-note";
   note.rows = 2;
-  note.placeholder = "Your note for this sample (optional)";
+  note.placeholder = "Your note for this record (optional)";
   note.value = rec.description || "";
   note.addEventListener("change", async () => {
     try {
@@ -1377,14 +1683,30 @@ function recordingCard(rec) {
     downloadText("recording-" + rec.site + "-" + rec.id + ".json", JSON.stringify(res.recording, null, 2), "application/json");
   });
   add("Delete", async () => {
-    if (!confirm("Delete this recorded sample? This cannot be undone.")) return;
+    if (!confirm("Delete this record? This cannot be undone.")) return;
     const res = await send({ type: "recording-delete", id: rec.id });
     if (!res.ok) throw new Error(res.error || "delete failed");
     await refreshRecordings();
-    showToast("Sample deleted");
+    showToast("Record deleted");
   }, "row-btn danger");
 
-  card.append(head, meta, analysis, note, actions);
+  const body = document.createElement("div");
+  body.className = "recording-body";
+  body.hidden = true;
+  body.append(analysis, note, actions);
+  const setOpen = (open) => {
+    card.classList.toggle("open", open);
+    card.classList.toggle("collapsed", !open);
+    body.hidden = !open;
+    caret.textContent = open ? "▾" : "▸";
+    head.title = open ? "Collapse this record" : "Expand this record";
+  };
+  head.addEventListener("click", (e) => {
+    if (e.target.closest("input,button,textarea")) return;
+    setOpen(!card.classList.contains("open"));
+  });
+  setOpen(false);
+  card.append(head, meta, body);
   return card;
 }
 function renderRecordings() {
@@ -1399,7 +1721,7 @@ function renderRecordings() {
   if (!recordingsCache.length) {
     const empty = document.createElement("div");
     empty.className = "skills-empty";
-    empty.textContent = "No interaction samples yet. Open a site, click Start, use the site, then Stop.";
+    empty.textContent = "No records yet. Open a site, click Start, use the site, then Stop.";
     recordingsBody.appendChild(empty);
     return;
   }
@@ -1413,7 +1735,7 @@ async function refreshRecordings() {
     renderRecordings();
     refreshRecordingChip().catch(() => {});
   } catch (e) {
-    $("recording-msg").textContent = "Failed to load samples: " + e.message;
+    $("recording-msg").textContent = "Failed to load records: " + e.message;
   }
 }
 async function openFileEditor(file) {
@@ -1481,7 +1803,7 @@ $("btn-recording-stop").addEventListener("click", async () => {
     const active = recordingsActive[0];
     const res = await send({ type: "recording-stop", id: active ? active.id : "" });
     if (!res.ok) throw new Error(res.error || "could not stop recording");
-    showToast("Recording stopped; analyzing sample");
+    showToast("Recording stopped; analyzing record");
     await refreshRecordings();
     setTimeout(() => refreshRecordings().catch(() => {}), 2500);
   } catch (e) {
@@ -1751,6 +2073,7 @@ chrome.runtime.onMessage.addListener(async (msg) => {
     const session = await loadSessions();
     await renderSession(true);
     await refreshSkillCount();
+    refreshPageScripts().catch(() => {});
     // A session persisted as "running" but no longer executing means the worker
     // was suspended mid-turn (or the panel was closed). Clear the stale state.
     if (session && session.status === "running") {
@@ -1946,6 +2269,42 @@ const scriptEditor = $("script-editor");
 let userScripts = [];
 let editingScriptId = null;
 let scriptsAvailable = false;
+let pageScriptsCache = [];
+
+let lastPageScriptsSig = "";
+async function refreshPageScripts() {
+  try {
+    const res = await send({ type: "page-scripts" });
+    pageScriptsCache = res.scripts || [];
+    const sig = pageScriptsCache.map((s) => s.id).join("|");
+    const changed = sig !== lastPageScriptsSig;
+    lastPageScriptsSig = sig;
+    const chip = $("page-scripts-chip");
+    chip.hidden = false;
+    $("page-scripts-count").textContent = String(pageScriptsCache.length);
+    if (!pageScriptsCache.length) {
+      chip.title = `No user scripts loaded on ${res.url || "this page"}`;
+      $("btn-page-scripts-open").title = "Open user scripts";
+    } else {
+      const names = pageScriptsCache.map((s) => s.name).join(", ");
+      chip.title = `${pageScriptsCache.length} user script${pageScriptsCache.length === 1 ? "" : "s"} loaded on ${res.url || "this page"}: ${names}`;
+      $("btn-page-scripts-open").title = `Loaded on this page: ${names}`;
+    }
+    if (changed && !$("scripts-panel").hidden) renderScripts();
+  } catch (e) {
+    const chip = $("page-scripts-chip");
+    if (chip) {
+      chip.hidden = false;
+      $("page-scripts-count").textContent = "0";
+      chip.title = "Could not read page scripts";
+    }
+  }
+}
+$("btn-page-scripts-open").addEventListener("click", () => $("btn-scripts").click());
+setInterval(() => { if (!document.hidden) refreshPageScripts(); }, 5000);
+window.addEventListener("focus", () => refreshPageScripts());
+if (chrome.tabs && chrome.tabs.onActivated) chrome.tabs.onActivated.addListener(() => refreshPageScripts());
+if (chrome.tabs && chrome.tabs.onUpdated) chrome.tabs.onUpdated.addListener((id, info) => { if (info.status === "complete" || info.url) refreshPageScripts(); });
 
 function showScriptError(text) {
   const box = $("script-error-box");
@@ -1987,6 +2346,7 @@ async function loadScripts() {
     scriptsMsg.className = "skills-msg" + (warning ? " warn" : "");
     scriptsMsg.textContent = warning;
     renderScripts();
+    refreshPageScripts().catch(() => {});
   } catch (e) {
     const scriptsMsg = $("scripts-msg");
     scriptsMsg.className = "skills-msg warn";
@@ -2005,8 +2365,9 @@ function renderScripts() {
     return;
   }
   for (const s of userScripts) {
+    const onPage = pageScriptsCache.some((p) => p.id === s.id);
     const card = document.createElement("div");
-    card.className = "skill-card";
+    card.className = "skill-card" + (onPage ? " on-page" : "");
     const head = document.createElement("div");
     head.className = "skill-head";
     const cb = document.createElement("input");
@@ -2028,6 +2389,13 @@ function renderScripts() {
     title.textContent = s.name || "User script";
     title.title = (s.matches || []).join("\n");
     head.append(cb, title);
+    if (onPage) {
+      const badge = document.createElement("span");
+      badge.className = "skill-badge on";
+      badge.textContent = "ON PAGE";
+      badge.title = "This script is loaded on the current page";
+      head.appendChild(badge);
+    }
     const meta = document.createElement("div");
     meta.className = "skills-group";
     meta.textContent = `${(s.matches || ["<all_urls>"]).join(", ")} · ${s.world || "MAIN"} · ${s.runAt || "document_idle"}${s.allFrames ? " · all frames" : ""}`;

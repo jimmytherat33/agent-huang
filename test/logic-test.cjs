@@ -86,7 +86,7 @@ global.fetch = async (url, opts) => {
 };
 
 const bundle = fs.readFileSync(path.join(__dirname, "..", "lib", "background.bundle.js"), "utf8");
-const sandbox = { chrome: chromeMock, fetch: global.fetch, setTimeout, clearTimeout, TextEncoder, TextDecoder, console, AbortController, JSON, Math, Date, Promise, Object, Array, String, Number, Error };
+const sandbox = { chrome: chromeMock, fetch: global.fetch, setTimeout, clearTimeout, TextEncoder, TextDecoder, console, AbortController, URL, JSON, Math, Date, Promise, Object, Array, String, Number, Error };
 vm.createContext(sandbox);
 vm.runInContext(bundle, sandbox);
 
@@ -157,4 +157,34 @@ function sendToBackground(msg, resolve) {
   }
   console.log(ok ? "ASSERT tool_call_id: PASS" : "ASSERT tool_call_id: FAIL");
   if (!ok) process.exitCode = 1;
+
+  const autoTitle = state.sessions[state.activeId].title;
+  if (autoTitle.startsWith("Read the jobs page")) {
+    console.log("PASS session auto-title");
+  } else {
+    console.error("FAIL session auto-title", autoTitle);
+    process.exitCode = 1;
+  }
+
+  const renameAck = await new Promise((resolve) => bg({ type: "rename-session", id: state.activeId, title: "Renamed by test" }, {}, resolve));
+  if (renameAck && renameAck.ok && renameAck.session && renameAck.session.title === "Renamed by test") {
+    console.log("PASS rename-session");
+  } else {
+    console.error("FAIL rename-session", renameAck);
+    process.exitCode = 1;
+  }
+
+  const saveScript = (name, matches, enabled = true) => new Promise((resolve) => bg({ type: "save-script", script: { name, code: "console.log('test')", matches, enabled } }, {}, resolve));
+  await saveScript("Page match", ["https://example.com/*"]);
+  await saveScript("Wildcard match", ["*://*.example.com/*"]);
+  await saveScript("Other site", ["https://other.com/*"]);
+  await saveScript("Disabled match", ["https://example.com/*"], false);
+  const pageScriptsAck = await new Promise((resolve) => bg({ type: "page-scripts" }, {}, resolve));
+  const pageNames = pageScriptsAck && pageScriptsAck.ok ? pageScriptsAck.scripts.map((s) => s.name).sort().join(",") : "";
+  if (pageNames === "Page match,Wildcard match") {
+    console.log("PASS page-scripts match");
+  } else {
+    console.error("FAIL page-scripts match", pageScriptsAck);
+    process.exitCode = 1;
+  }
 })();
