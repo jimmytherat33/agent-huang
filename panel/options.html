@@ -67,6 +67,15 @@
   <label>Request timeout (ms)</label>
   <input id="requestTimeoutMs" type="number" min="10000" />
 
+  <h2 style="font-size:15px;margin:22px 0 6px;">Local bridge (debug from another agent)</h2>
+  <div class="hint">Lets a program on this machine (bridge/bridge.py) drive this extension: run tools, inspect tabs/frames, and send prompts. Leave off unless you use it.</div>
+  <label style="display:flex;align-items:center;gap:8px;margin:10px 0;">
+    <input id="bridgeEnabled" type="checkbox" style="width:auto;max-width:none;" /> Enable local bridge
+  </label>
+  <label>Bridge URL</label>
+  <input id="bridgeUrl" />
+  <div class="hint">Default http://127.0.0.1:8765 — the bridge server must be running there. Localhost only, no token.</div>
+
   <button id="save">Save</button><span id="saved"></span>
   <button id="reset" style="background:#243052;color:#dbe4ff;border:1px solid #243052;margin-left:10px;">Reset defaults</button>
   <button id="test" style="background:#243052;color:#dbe4ff;border:1px solid #243052;margin-left:10px;">Test connection</button>

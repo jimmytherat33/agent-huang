@@ -1533,21 +1533,26 @@ async function activeTabUrl() {
 async function refreshRecordingChip() {
   const chip = $("recording-chip");
   if (!chip) return;
+  chip.hidden = false;
   const site = siteOfUrl(await activeTabUrl());
-  if (!site) { chip.hidden = true; return; }
+  if (!site) {
+    $("recording-chip-count").textContent = "0";
+    chip.title = "No records loaded. Click + to open records and start recording.";
+    return;
+  }
   try {
     const res = await send({ type: "recordings-list", site });
     const enabled = (res.recordings || []).filter((r) => r.enabled !== false && r.status !== "recording");
     const active = (res.active || []).filter((r) => String(r.site || "").toLowerCase() === site.toLowerCase());
     $("recording-chip-count").textContent = String(enabled.length);
-    chip.hidden = enabled.length === 0 && active.length === 0;
     chip.title = active.length
-    ? `Recording ${site} now. ${enabled.length} saved record(s) loaded for prompts.`
+      ? `Recording ${site} now. ${enabled.length} saved record(s) loaded for prompts. Click + to manage records.`
       : enabled.length
-    ? `${enabled.length} saved record(s) loaded for ${site}; they are fed into prompts for this site.`
-        : "";
+        ? `${enabled.length} saved record(s) loaded for ${site}; they are fed into prompts for this site. Click + to manage records.`
+        : `No records for ${site} yet. Click + to open records and start recording.`;
   } catch (e) {
-    chip.hidden = true;
+    $("recording-chip-count").textContent = "0";
+    chip.title = "Click + to open records and start recording.";
   }
 }
 function fmtRecordingWhen(ts) {
@@ -2425,6 +2430,18 @@ function renderScripts() {
   }
 }
 
+function stripUserScriptBlocks(code) {
+  let out = String(code || "");
+  const block = /\/\/[^\S\r\n]*==UserScript==[\s\S]*?\/\/[^\S\r\n]*==\/UserScript==[^\S\r\n]*\r?\n?/;
+  let prev;
+  do {
+    prev = out;
+    out = out.replace(/^\s*(?:\/\/[^\S\r\n]*==UserScript==[\s\S]*?\/\/[^\S\r\n]*==\/UserScript==[^\S\r\n]*\r?\n?)+/, "");
+    if (block.test(out)) out = out.replace(block, "");
+  } while (out !== prev);
+  return out;
+}
+
 function parseUserScript(text) {
   const meta = { name: "", version: "", description: "", matches: [], excludeMatches: [], grants: [], requires: [], runAt: "document_idle", noframes: false };
   const block = String(text).match(/\/\/\s*==UserScript==([\s\S]*?)\/\/\s*==\/UserScript==/);
@@ -2446,7 +2463,7 @@ function parseUserScript(text) {
     else if (key === "noframes") meta.noframes = true;
     else if (key === "run-at") meta.runAt = val === "document-start" ? "document_start" : (val === "document-end" ? "document_end" : "document_idle");
   }
-  return { meta, code: String(text).slice(block.index + block[0].length), hasMeta: true };
+  return { meta, code: stripUserScriptBlocks(String(text).slice(block.index + block[0].length)), hasMeta: true };
 }
 
 function buildGmShim(meta) {
@@ -2491,7 +2508,7 @@ function tampermonkeyText(s) {
   if (s.allFrames === false) lines.push("// @noframes");
   lines.push("// ==/UserScript==");
   lines.push("");
-  lines.push(s.code || "");
+  lines.push(stripUserScriptBlocks(s.code || "").replace(/^\n+/, ""));
   return lines.join("\n");
 }
 function exportUserScript(s) {

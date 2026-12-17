@@ -28,7 +28,7 @@ You are not locked to NVIDIA. Agent Huang speaks the OpenAI-compatible API, so y
 
 ## Download
 
-Get the latest build: **[agent-huang.zip](https://github.com/jimmytherat33/agent-huang/releases/download/v0.5.59/agent-huang.zip)** (~4 MB)
+Get the latest build: **[agent-huang.zip](https://github.com/jimmytherat33/agent-huang/releases/download/v0.5.74/agent-huang.zip)** (~4 MB)
 
 ## Install
 
@@ -135,6 +135,7 @@ Agent Huang includes a userscript manager. Paste scripts you already use in Tamp
 - Agent tools: `list_scripts`, `save_script`, `patch_script`, `delete_script`, and `set_script_enabled`.
 - `patch_script` makes small find/replace edits without regenerating the whole script, and truncated/unbalanced code is rejected before it can overwrite a working script.
 - Errors appear in the Scripts panel with a copy-to-clipboard button.
+- After a script is saved, reload the matching page to run it. The agent is instructed not to re-inject the same script manually with `run_js`.
 - Chrome requires **Allow User Scripts** on the extension details page. If it is off, Agent Huang shows a red warning.
 
 ## Records
@@ -158,7 +159,7 @@ Durable files are stored in extension storage and shared across every session.
 - Text-like files are stored as text. Binary files are stored as base64 with their MIME type.
 - The agent can list, search, and read text files from any session. For binary files it gets metadata instead of dumping base64 into the model context.
 - Files created by the agent with `save_file` also go into Shared files, so they survive session deletion.
-- Only you can delete shared files. Select individual files with the checkboxes, then use **Delete selected**, or use **Delete all**.
+- You can delete shared files from the Files panel: select individual files with the checkboxes, then use **Delete selected**, or use **Delete all**. The agent can also clean up files it saved with `delete_file`, which checks the current session first and then shared storage.
 - Uploaded files can be attached to a page's file input with `upload_file` by passing the shared file name as `sessionFile`; `list_file_inputs` helps find the right input.
 - Existing per-session files are migrated into Shared files automatically.
 
@@ -216,11 +217,70 @@ The agent can create and download text, URLs, text or binary files, and PDFs. It
 - HTTP 503 "content safety screening is temporarily unavailable" is treated as a provider-side outage, not a rate limit: retries are capped and the agent reports the problem instead of looping forever.
 - Tool arguments are normalized, including Unicode digits and homoglyph tab IDs, and coordinate clicks snap to the center of the real element.
 - Repeated probes are blocked with a nudge instead of ending the run, so the agent keeps its progress and can change strategy.
+- File tools reject truncated or unbalanced code drafts, refuse unchanged overwrites and duplicate appends, and limit oversized retries after repeated truncation. `delete_file` checks the current session first, then shared storage.
 - After Send / Post / Submit / Pay / Delete, the agent re-reads the page and reports UNCONFIRMED if it cannot verify the result.
 
 ## Settings
 
 Paste your **API key** and save. You can also change the **Base URL** and **Model** to use another OpenAI-compatible provider. Settings are stored locally in your browser only.
+
+## Local bridge (desktop agent control and debugging)
+
+Agent Huang can be driven directly by another agent or script on the same machine through a small localhost bridge. That means a desktop agent can control the extension, inspect pages, build and test userscripts, or debug a running task without you relaying messages by hand.
+
+1. Run `python bridge/bridge.py` (Python 3 standard library only). It listens on `http://127.0.0.1:8765` (localhost only, no token).
+2. In Agent Huang **Settings**, tick **Enable local bridge** and **Save**.
+3. Check the connection from a terminal:
+
+```powershell
+python bridge/bridge.py ping
+python bridge/bridge.py state
+```
+
+The bridge is a small HTTP queue: the extension polls it, executes each command, and posts the result back. Commands run concurrently, so you can keep checking `state` or `msg '{"type":"get-session"}'` while a long `prompt` is still working.
+
+### Inspect and debug a page
+
+```powershell
+python bridge/bridge.py tool list_tabs '{}'
+python bridge/bridge.py tool list_frames '{}'
+python bridge/bridge.py tool run_js '{"tabId":123,"frameId":456,"code":"return document.title"}'
+python bridge/bridge.py tool console_logs '{}'
+python bridge/bridge.py tool inspect_elements '{"tabId":123,"selector":"video"}'
+python bridge/bridge.py tool screenshot '{"tabId":123}'
+```
+
+`run_js` with a `frameId` executes inside that iframe, including cross-origin video/player frames. `console_logs` shows runtime errors from the page and its frames.
+
+### Build a userscript automatically
+
+The bridge exposes the same tools the agent uses, so a desktop agent can do the whole loop:
+
+```powershell
+python bridge/bridge.py tool append_file '{"name":"tracker.js","content":"// first chunk\n"}'
+python bridge/bridge.py tool append_file '{"name":"tracker.js","content":"// next complete chunk\n"}'
+python bridge/bridge.py tool sandbox_run '{"file":"tracker.js"}'
+python bridge/bridge.py tool save_script '{"name":"My tracker","file":"tracker.js","matches":["https://example.com/*"],"allFrames":true}'
+python bridge/bridge.py tool page-scripts '{}'
+python bridge/bridge.py tool patch_script '{"id":"us_...","find":"old text","replace":"new text"}'
+python bridge/bridge.py tool reload '{"tabId":123}'
+```
+
+`append_file` stages long code in chunks without balance errors. `sandbox_run` tests the combined file. `save_script` registers it, `page-scripts` shows what matches the current tab, and `patch_script` edits it (with a whitespace-insensitive fallback). Use `read_file` to inspect a staged file at any point.
+
+### Drive the agent itself
+
+```powershell
+python bridge/bridge.py msg '{"type":"new-session","title":"Tracker cleanup"}'
+python bridge/bridge.py msg '{"type":"prompt","text":"Build and verify the tracker"}'
+python bridge/bridge.py prompt "Build and verify the tracker"   # waits for the turn
+python bridge/bridge.py msg '{"type":"get-session"}'
+python bridge/bridge.py msg '{"type":"stop"}'
+```
+
+`msg JSON` sends any background message (non-blocking). `prompt TEXT` sends a chat prompt and waits for the turn to finish. `tool NAME JSONARGS [TIMEOUT]` runs any agent tool directly.
+
+The bridge is localhost-only and has no token: any local process can connect while it is enabled. Disable it in Settings when you are not using it.
 
 ## Use with care
 
@@ -343,7 +403,7 @@ Chrome requires an explicit user setting before an extension may register third-
 Yes for extension-injected code: `list_frames` finds frame IDs and `run_js` can target a specific `frameId` when the extension has host permission. Ordinary page JavaScript still cannot bypass the same-origin policy.
 
 ### Do my files survive deleting a session?
-Yes. Shared files are global across sessions and are not removed when a session is deleted. Only you can delete them from the Files panel, individually or with **Delete selected** / **Delete all**.
+Yes. Shared files are global across sessions and are not removed when a session is deleted. You can delete them from the Files panel, individually or with **Delete selected** / **Delete all**; the agent can delete files it saved with `delete_file`.
 
 ### Can it run tasks on a schedule?
 Yes. Ask in chat or use **View -> Scheduled**. Events run in the background without taking focus, can reuse your shared files, and show running state and notifications.

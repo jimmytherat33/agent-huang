@@ -125,7 +125,13 @@ function check(label, condition, extra) {
 
   await call("save_file", { name: "userscript_test.js", content: "// test userscript\n(function(){ const x = 1; })();\n", mode: "overwrite" });
   const scriptFromFile = await call("save_script", { name: "from_file", file: "userscript_test.js", matches: ["<all_urls>"] });
-  check("save_script can read code from a file", scriptFromFile.ok === true && scriptFromFile.result.saved === true && /test userscript/.test(String(scriptFromFile.result.script.code || "")), scriptFromFile);
+  const listedScripts = await call("list_scripts", {});
+  const fromFileScript = (listedScripts.result.scripts || []).find((s) => s.id === scriptFromFile.result.script.id);
+  check("save_script can read code from a file", scriptFromFile.ok === true && scriptFromFile.result.saved === true && fromFileScript && /test userscript/.test(String(fromFileScript.code || "")), scriptFromFile);
+  const dupHeader = await call("save_script", { name: "Basketball Tracker", code: "// ==UserScript==\n// @name  Basketball Skeleton + Ball Tracker (OpenCV.js)\n// @match *://nbabox.im/*\n// ==/UserScript==\nconsole.log('tracker');\n" });
+  const dupListed = await call("list_scripts", {});
+  const dupScriptRec = (dupListed.result.scripts || []).find((s) => s.id === dupHeader.result.script.id);
+  check("save_script strips a supplied metadata block and parses @match", dupHeader.ok === true && dupHeader.result.saved === true && dupScriptRec && !String(dupScriptRec.code || "").includes("==UserScript==") && String(dupScriptRec.code || "").includes("console.log('tracker')") && (dupScriptRec.matches || []).includes("*://nbabox.im/*"), dupHeader);
 
   const lowTicks = await call("start_page_loop", { code: "return 1;", intervalMs: 20, maxTicks: 5 });
   check("start_page_loop rejects tiny maxTicks", lowTicks.ok === true && /at least 50/.test(String(lowTicks.result.error || "")), lowTicks);

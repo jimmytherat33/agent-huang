@@ -1,6 +1,6 @@
 const $ = (id) => document.getElementById(id);
 const KEY = "cca_state_v1";
-const fields = ["baseUrl", "apiKey", "model", "maxContextMessages", "maxToolRounds", "contextWindow", "maxTokens", "temperature", "topP", "frequencyPenalty", "presencePenalty", "reasoningEffort", "maxLoopAttempts", "requestTimeoutMs"];
+const fields = ["baseUrl", "apiKey", "model", "maxContextMessages", "maxToolRounds", "contextWindow", "maxTokens", "temperature", "topP", "frequencyPenalty", "presencePenalty", "reasoningEffort", "maxLoopAttempts", "requestTimeoutMs", "bridgeUrl"];
 const numbers = new Set(["maxContextMessages", "maxToolRounds", "contextWindow", "maxTokens", "temperature", "topP", "frequencyPenalty", "presencePenalty", "maxLoopAttempts", "requestTimeoutMs"]);
 
 const DEFAULT_CONFIG = {
@@ -18,6 +18,8 @@ const DEFAULT_CONFIG = {
   reasoningEffort: "",
   maxTokens: 8192,
   maxLoopAttempts: 12,
+  bridgeEnabled: false,
+  bridgeUrl: "http://127.0.0.1:8765",
   cfgVersion: 4,
 };
 
@@ -30,6 +32,7 @@ function maskKey(k) {
 function show(c) {
   const cfg = { ...DEFAULT_CONFIG, ...(c || {}) };
   for (const f of fields) if (cfg[f] !== undefined) $(f).value = cfg[f];
+  $("bridgeEnabled").checked = !!cfg.bridgeEnabled;
   $("key-status").textContent = "Stored key: " + maskKey(cfg.apiKey);
 }
 
@@ -69,6 +72,7 @@ $("save").addEventListener("click", async () => {
     if (typeof v === "string") v = v.trim();
     patch[f] = numbers.has(f) ? Number(v) : v;
   }
+  patch.bridgeEnabled = $("bridgeEnabled").checked;
   try {
     await save(patch);
     $("saved").textContent = "Saved";
