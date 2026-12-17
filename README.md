@@ -6,6 +6,15 @@ Agent Huang brings AI intelligence into Chrome: a browser-native agent that live
 
 Think of it like Claude, but for your browser. It turns Chrome into a fully autonomous agent you control from a persistent console with session memory and compaction.
 
+## What's new in v0.6
+
+- **Provider + model pickers** in Settings, with per-provider API keys and cached model lists.
+- Automatic retry when a model rejects an unsupported sampling parameter.
+- **App-style sessions**: toolbar with New/Save/Load and a searchable sessions panel.
+- **Records** with all-frame capture, console/network events, screenshots and capped-event markers.
+- **Local bridge** for desktop-agent control and debugging.
+- Expanded **Tampermonkey-compatible GM APIs** shim.
+
 ## Quick guide
 
 1. **Install** the extension from [Releases](https://github.com/jimmytherat33/agent-huang/releases) and load it in `chrome://extensions`.
@@ -28,7 +37,7 @@ You are not locked to NVIDIA. Agent Huang speaks the OpenAI-compatible API, so y
 
 ## Download
 
-Get the latest build: **[agent-huang.zip](https://github.com/jimmytherat33/agent-huang/releases/download/v0.5.76/agent-huang.zip)** (~4 MB)
+Get the latest build: **[agent-huang.zip](https://github.com/jimmytherat33/agent-huang/releases/download/v0.6.0/agent-huang.zip)** (~4 MB)
 
 ## Install
 
@@ -224,7 +233,7 @@ The agent can create and download text, URLs, text or binary files, and PDFs. It
 
 ## Settings
 
-Paste your **API key** and save. You can also change the **Base URL** and **Model** to use another OpenAI-compatible provider. Settings are stored locally in your browser only.
+Paste your **API key** and save. You can also change the **Base URL** and **Model** to use another OpenAI-compatible provider. **Refresh models** loads the provider's model list into a dropdown; the manual **Model** field overrides it when filled, and the list refreshes at most once a day with new models announced. Settings are stored locally in your browser only.
 
 ## Local bridge (desktop agent control and debugging)
 

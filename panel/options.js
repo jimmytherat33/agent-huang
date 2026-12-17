@@ -1,9 +1,10 @@
 const $ = (id) => document.getElementById(id);
 const KEY = "cca_state_v1";
-const fields = ["baseUrl", "apiKey", "model", "maxContextMessages", "maxToolRounds", "contextWindow", "maxTokens", "temperature", "topP", "frequencyPenalty", "presencePenalty", "reasoningEffort", "maxLoopAttempts", "requestTimeoutMs", "bridgeUrl"];
+const fields = ["provider", "baseUrl", "apiKey", "model", "maxContextMessages", "maxToolRounds", "contextWindow", "maxTokens", "temperature", "topP", "frequencyPenalty", "presencePenalty", "reasoningEffort", "maxLoopAttempts", "requestTimeoutMs", "bridgeUrl"];
 const numbers = new Set(["maxContextMessages", "maxToolRounds", "contextWindow", "maxTokens", "temperature", "topP", "frequencyPenalty", "presencePenalty", "maxLoopAttempts", "requestTimeoutMs"]);
 
 const DEFAULT_CONFIG = {
+  provider: "nvidia",
   baseUrl: "https://integrate.api.nvidia.com/v1",
   apiKey: "",
   model: "nvidia/nemotron-3.5-super-vl-120b-a12b",
@@ -20,8 +21,17 @@ const DEFAULT_CONFIG = {
   maxLoopAttempts: 12,
   bridgeEnabled: false,
   bridgeUrl: "http://127.0.0.1:8765",
+  availableModels: [],
+  modelsFetchedAt: 0,
+  providerKeys: {},
+  providerModels: {},
+  providerModelsAt: {},
   cfgVersion: 4,
 };
+
+let currentConfig = {};
+let draftKeys = {};
+let lastProvider = "nvidia";
 
 function maskKey(k) {
   if (!k) return "(none)";
@@ -29,11 +39,61 @@ function maskKey(k) {
   return k.slice(0, 8) + "…" + k.slice(-4) + " (len " + k.length + ")";
 }
 
+function providerOption() {
+  return $("provider").selectedOptions[0] || null;
+}
+
+function inferProviderFromUrl(url) {
+  const clean = String(url || "").replace(/\/+$/, "");
+  const hit = Array.from($("provider").options).find((o) => o.dataset.url && o.dataset.url.replace(/\/+$/, "") === clean);
+  return hit ? hit.value : "custom";
+}
+
+function updateProviderHint() {
+  const opt = providerOption();
+  $("provider-hint").textContent = opt ? (opt.dataset.hint || "") : "";
+}
+
+function renderModelOptions(models, selected) {
+  const sel = $("model-select");
+  sel.innerHTML = "";
+  const list = Array.isArray(models) ? models : [];
+  if (!list.length) {
+    const opt = document.createElement("option");
+    opt.value = "";
+    opt.textContent = "(refresh to load models)";
+    sel.appendChild(opt);
+    return;
+  }
+  for (const id of list) {
+    const opt = document.createElement("option");
+    opt.value = id;
+    opt.textContent = id;
+    sel.appendChild(opt);
+  }
+  if (selected && list.includes(selected)) sel.value = selected;
+}
+
 function show(c) {
   const cfg = { ...DEFAULT_CONFIG, ...(c || {}) };
   for (const f of fields) if (cfg[f] !== undefined) $(f).value = cfg[f];
+  const selOpt = providerOption();
+  if (!selOpt || !selOpt.dataset.url || selOpt.dataset.url.replace(/\/+$/, "") !== String($("baseUrl").value || "").replace(/\/+$/, "")) {
+    $("provider").value = inferProviderFromUrl($("baseUrl").value);
+  }
+  updateProviderHint();
+  currentConfig = cfg;
+  const prov = $("provider").value || "nvidia";
+  lastProvider = prov;
+  draftKeys = { ...(cfg.providerKeys || {}) };
+  if (!draftKeys[prov] && cfg.apiKey && prov === (cfg.provider || prov)) draftKeys[prov] = cfg.apiKey;
+  $("apiKey").value = draftKeys[prov] || "";
+  $("key-status").textContent = "Stored key for " + prov + ": " + maskKey($("apiKey").value);
+  const modelList = (cfg.providerModels && cfg.providerModels[prov]) ||
+    (prov === cfg.provider && Array.isArray(cfg.availableModels) ? cfg.availableModels : []);
+  if (!cfg.model || modelList.includes(cfg.model)) $("model").value = "";
   $("bridgeEnabled").checked = !!cfg.bridgeEnabled;
-  $("key-status").textContent = "Stored key: " + maskKey(cfg.apiKey);
+  renderModelOptions(modelList, cfg.model);
 }
 
 async function readState() {
@@ -56,6 +116,11 @@ async function writeState(s) {
 async function load() {
   const s = await readState();
   show(s.config);
+  const prov = $("provider").value;
+  const at = (s.config.providerModelsAt && s.config.providerModelsAt[prov]) ||
+    (prov === s.config.provider ? s.config.modelsFetchedAt : 0);
+  const stale = !at || Date.now() - Number(at) > 86400000;
+  if (stale) refreshModels().catch(() => {});
 }
 
 async function save(patch) {
@@ -65,6 +130,60 @@ async function save(patch) {
   show(s.config);
 }
 
+async function refreshModels() {
+  const status = $("models-status");
+  const s = await readState();
+  const cfg = s.config;
+  const prov = $("provider").value || "nvidia";
+  const key = String($("apiKey").value || "").trim();
+  const base = String($("baseUrl").value || cfg.baseUrl || "").replace(/\/+$/, "");
+  const manual = $("model").value.trim();
+  status.textContent = "Loading models…";
+  try {
+    const headers = key ? { Authorization: "Bearer " + key } : {};
+    const res = await fetch(base + "/models", { headers });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const data = await res.json();
+    const ids = (data.data || data.models || []).map((m) => String(m.id || m.name || m)).filter(Boolean).sort();
+    const old = (cfg.providerModels && cfg.providerModels[prov]) || [];
+    const fresh = ids.filter((id) => !old.includes(id));
+    await save({
+      provider: prov,
+      baseUrl: base,
+      providerModels: { ...(cfg.providerModels || {}), [prov]: ids },
+      providerModelsAt: { ...(cfg.providerModelsAt || {}), [prov]: Date.now() },
+      providerKeys: { ...draftKeys, [prov]: key },
+      apiKey: key,
+    });
+    $("model").value = manual;
+    renderModelOptions(ids, manual || $("model-select").value);
+    if (!old.length) status.textContent = "Loaded " + ids.length + " models.";
+    else if (fresh.length) status.textContent = fresh.length + " new model(s): " + fresh.slice(0, 6).join(", ") + (fresh.length > 6 ? "…" : "");
+    else status.textContent = "No new models (" + ids.length + " total).";
+  } catch (e) {
+    status.textContent = "Could not load models: " + e.message;
+  }
+}
+
+$("refresh-models").addEventListener("click", () => refreshModels());
+$("model-select").addEventListener("change", () => { $("model").value = ""; });
+$("provider").addEventListener("change", () => {
+  const opt = providerOption();
+  draftKeys[lastProvider] = $("apiKey").value.trim();
+  lastProvider = $("provider").value || "nvidia";
+  $("apiKey").value = draftKeys[lastProvider] || "";
+  $("key-status").textContent = "Stored key for " + lastProvider + ": " + maskKey($("apiKey").value);
+  $("model").value = "";
+  if (opt && opt.value !== "custom" && opt.dataset.url) $("baseUrl").value = opt.dataset.url;
+  updateProviderHint();
+  renderModelOptions(((currentConfig.providerModels || {})[lastProvider]) || [], "");
+  $("models-status").textContent = "Provider changed - showing cached models; click Refresh models for the latest list.";
+});
+$("baseUrl").addEventListener("input", () => {
+  $("provider").value = inferProviderFromUrl($("baseUrl").value);
+  updateProviderHint();
+});
+
 $("save").addEventListener("click", async () => {
   const patch = {};
   for (const f of fields) {
@@ -72,6 +191,14 @@ $("save").addEventListener("click", async () => {
     if (typeof v === "string") v = v.trim();
     patch[f] = numbers.has(f) ? Number(v) : v;
   }
+  if (!String(patch.model || "").trim()) {
+    const picked = $("model-select").value;
+    if (picked) patch.model = picked;
+    else delete patch.model;
+  }
+  const prov = $("provider").value || "nvidia";
+  patch.providerKeys = { ...draftKeys, [prov]: String($("apiKey").value || "").trim() };
+  patch.apiKey = String($("apiKey").value || "").trim();
   patch.bridgeEnabled = $("bridgeEnabled").checked;
   try {
     await save(patch);

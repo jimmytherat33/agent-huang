@@ -20,6 +20,24 @@
   <img class="banner" src="../icons/banner.png" alt="Agent Huang" />
   <h1>Agent Huang Settings</h1>
 
+  <label>Provider</label>
+  <select id="provider">
+    <option value="nvidia" data-url="https://integrate.api.nvidia.com/v1" data-hint="NVIDIA NIM: free API key from build.nvidia.com. Default endpoint.">NVIDIA NIM</option>
+    <option value="openai" data-url="https://api.openai.com/v1" data-hint="OpenAI: API key from platform.openai.com.">OpenAI</option>
+    <option value="openrouter" data-url="https://openrouter.ai/api/v1" data-hint="OpenRouter: API key from openrouter.ai. One key routes to many models.">OpenRouter</option>
+    <option value="groq" data-url="https://api.groq.com/openai/v1" data-hint="Groq: API key from console.groq.com.">Groq</option>
+    <option value="together" data-url="https://api.together.xyz/v1" data-hint="Together: API key from api.together.xyz.">Together</option>
+    <option value="deepseek" data-url="https://api.deepseek.com/v1" data-hint="DeepSeek: API key from platform.deepseek.com.">DeepSeek</option>
+    <option value="mistral" data-url="https://api.mistral.ai/v1" data-hint="Mistral: API key from console.mistral.ai.">Mistral</option>
+    <option value="xai" data-url="https://api.x.ai/v1" data-hint="xAI: API key from console.x.ai.">xAI</option>
+    <option value="gemini" data-url="https://generativelanguage.googleapis.com/v1beta/openai/" data-hint="Google Gemini: API key from aistudio.google.com. Uses Google's OpenAI-compatible endpoint.">Google Gemini</option>
+    <option value="ollama" data-url="http://localhost:11434/v1" data-hint="Ollama (local): no API key. Run Ollama and pull a model first.">Ollama (local)</option>
+    <option value="lmstudio" data-url="http://localhost:1234/v1" data-hint="LM Studio (local): no API key. Start the LM Studio server first.">LM Studio (local)</option>
+    <option value="custom" data-url="" data-hint="Custom: any OpenAI-compatible endpoint. Enter its Base URL and API key below.">Custom</option>
+  </select>
+  <div class="hint" id="provider-hint"></div>
+  <div class="hint">Choosing a provider fills Base URL automatically. Pick Custom to keep your own.</div>
+
   <label>Base URL</label>
   <input id="baseUrl" />
   <div class="hint">OpenAI-compatible endpoint.</div>
@@ -30,8 +48,13 @@
   <div class="hint" id="key-status" style="margin-top:6px;"></div>
 
   <label>Model</label>
-  <input id="model" />
-  <div class="hint">Model ID to use on that endpoint.</div>
+  <input id="model" placeholder="Optional model override" />
+  <div class="hint">Leave empty to use the model selected below.</div>
+  <div style="display:flex;gap:8px;align-items:center;margin-top:8px;max-width:680px;">
+    <select id="model-select" style="flex:1;max-width:none;"></select>
+    <button id="refresh-models" type="button" style="margin-top:0;background:#243052;color:#dbe4ff;border:1px solid #243052;">Refresh models</button>
+  </div>
+  <div class="hint" id="models-status"></div>
 
   <label>Max context messages (before compaction)</label>
   <input id="maxContextMessages" type="number" min="4" />

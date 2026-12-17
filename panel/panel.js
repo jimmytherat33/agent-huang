@@ -2469,29 +2469,129 @@ function parseUserScript(text) {
 
 function buildGmShim(meta) {
   const prefix = "gm:" + String(meta.name || "script").replace(/[^\w.-]+/g, "_") + ":";
-  const info = { script: { name: meta.name || "User script", version: meta.version || "", description: meta.description || "" }, scriptHandler: "Agent Huang" };
+  const info = {
+    script: {
+      name: meta.name || "User script",
+      version: meta.version || "",
+      description: meta.description || "",
+      matches: meta.matches || [],
+      runAt: meta.runAt || "",
+    },
+    scriptHandler: "Agent Huang",
+    version: "1.0",
+  };
   return `(function(){
   const PREFIX = ${JSON.stringify(prefix)};
+  const listeners = {};
+  const parse = (v, d) => { try { return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
+  const emit = (k, o, v, remote) => { for (const l of (listeners[k] || []).slice()) { try { l.cb(k, o, v, remote); } catch (e) {} } };
   window.GM_info = ${JSON.stringify(info)};
   window.unsafeWindow = window;
-  window.GM_getValue = (k, d) => { try { const v = localStorage.getItem(PREFIX + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
-  window.GM_setValue = (k, v) => { try { localStorage.setItem(PREFIX + k, JSON.stringify(v)); } catch (e) {} };
-  window.GM_deleteValue = (k) => { try { localStorage.removeItem(PREFIX + k); } catch (e) {} };
+  window.GM_getValue = (k, d) => parse(localStorage.getItem(PREFIX + k), d);
+  window.GM_setValue = (k, v) => { const o = parse(localStorage.getItem(PREFIX + k), undefined); localStorage.setItem(PREFIX + k, JSON.stringify(v)); emit(k, o, v, false); };
+  window.GM_deleteValue = (k) => { const o = parse(localStorage.getItem(PREFIX + k), undefined); localStorage.removeItem(PREFIX + k); emit(k, o, undefined, false); };
   window.GM_listValues = () => { const out = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(PREFIX)) out.push(k.slice(PREFIX.length)); } return out; };
-  window.GM_addStyle = (css) => { const s = document.createElement("style"); s.textContent = css; (document.head || document.documentElement).appendChild(s); return s; };
+  window.GM_getValues = (keys) => {
+    const out = {};
+    if (!keys) { for (const k of window.GM_listValues()) out[k] = window.GM_getValue(k); return out; }
+    if (Array.isArray(keys)) { for (const k of keys) out[k] = window.GM_getValue(k); return out; }
+    for (const k of Object.keys(keys)) out[k] = window.GM_getValue(k, keys[k]);
+    return out;
+  };
+  window.GM_setValues = (obj) => { for (const k of Object.keys(obj || {})) window.GM_setValue(k, obj[k]); };
+  window.GM_deleteValues = (keys) => { for (const k of (Array.isArray(keys) ? keys : Object.keys(keys || {}))) window.GM_deleteValue(k); };
+  window.GM_addValueChangeListener = (k, cb) => {
+    const id = k + ':' + Math.random().toString(36).slice(2);
+    (listeners[k] = listeners[k] || []).push({ id, cb });
+    return id;
+  };
+  window.GM_removeValueChangeListener = (id) => {
+    for (const k of Object.keys(listeners)) listeners[k] = listeners[k].filter((l) => l.id !== id);
+  };
+  window.addEventListener('storage', (ev) => {
+    if (!ev.key || ev.key.indexOf(PREFIX) !== 0) return;
+    const k = ev.key.slice(PREFIX.length);
+    emit(k, parse(ev.oldValue, undefined), parse(ev.newValue, undefined), true);
+  });
+  window.GM_addStyle = (css) => { const s = document.createElement('style'); s.textContent = css; (document.head || document.documentElement).appendChild(s); return s; };
+  window.GM_addElement = (parent, tag, attrs) => {
+    if (typeof parent === 'string') { attrs = tag; tag = parent; parent = document.head; }
+    const el = document.createElement(tag);
+    for (const k of Object.keys(attrs || {})) {
+      if (k === 'textContent') el.textContent = attrs[k];
+      else el.setAttribute(k, attrs[k]);
+    }
+    (parent || document.head).appendChild(el);
+    return el;
+  };
   window.GM_setClipboard = (text) => navigator.clipboard.writeText(String(text));
   window.GM_log = (...a) => console.log(...a);
-  window.GM_notification = (text, title) => { try { new Notification(title || "Agent Huang", { body: String(text) }); } catch (e) {} };
-  window.GM_openInTab = (url) => window.open(url, "_blank");
-  window.GM_registerMenuCommand = () => 1;
-  window.GM_unregisterMenuCommand = () => {};
+  window.GM_notification = (text, title, image, onclick) => {
+    if (text && typeof text === 'object') { const o = text; onclick = o.onclick; image = o.image; title = o.title; text = o.text; }
+    try {
+      const n = new Notification(title || 'Agent Huang', { body: String(text || ''), icon: image || undefined });
+      if (onclick) n.onclick = onclick;
+      return n;
+    } catch (e) { return null; }
+  };
+  window.GM_openInTab = (url, opts) => {
+    const w = window.open(url, '_blank');
+    if (w && opts && opts.active === false) { try { w.blur(); } catch (e) {} }
+    return {
+      window: w,
+      close: () => { try { w.close(); } catch (e) {} },
+      focus: () => { try { w.focus(); } catch (e) {} },
+      onclose: null,
+    };
+  };
+  window.__gmMenuCommands = window.__gmMenuCommands || {};
+  window.GM_registerMenuCommand = (name, fn, accessKey) => {
+    const id = 'menu:' + Math.random().toString(36).slice(2);
+    window.__gmMenuCommands[id] = { name, fn, accessKey };
+    return id;
+  };
+  window.GM_unregisterMenuCommand = (id) => { delete window.__gmMenuCommands[id]; };
+  window.GM_getResourceText = () => '';
+  window.GM_getResourceURL = () => '';
+  window.GM_download = (url, name, onload, onerror) => {
+    try {
+      const a = document.createElement('a');
+      a.href = typeof url === 'string' ? url : url.url;
+      a.download = (typeof name === 'string' ? name : (name && name.name)) || '';
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      if (onload) setTimeout(() => onload({ readyState: 4, status: 200 }), 100);
+    } catch (e) { if (onerror) onerror(e); }
+  };
   window.GM_xmlhttpRequest = (opts) => {
     const controller = new AbortController();
-    fetch(opts.url, { method: opts.method || "GET", headers: opts.headers || {}, body: opts.data, signal: controller.signal })
-      .then(async (r) => { const text = await r.text(); if (opts.onload) opts.onload({ status: r.status, statusText: r.statusText, responseText: text, finalUrl: r.url }); })
-      .catch((e) => { if (opts.onerror) opts.onerror(e); });
-    return { abort: () => controller.abort() };
+    const timer = opts.timeout ? setTimeout(() => { try { controller.abort(); } catch (e) {} if (opts.ontimeout) opts.ontimeout({}); }, opts.timeout) : null;
+    fetch(opts.url, { method: opts.method || 'GET', headers: opts.headers || {}, body: opts.data, signal: controller.signal })
+      .then(async (r) => {
+        let response, responseText = '';
+        if (opts.responseType === 'arraybuffer' || opts.responseType === 'blob') {
+          response = opts.responseType === 'blob' ? await r.blob() : await r.arrayBuffer();
+        } else {
+          responseText = await r.text();
+          response = responseText;
+          if (opts.responseType === 'json') { try { response = JSON.parse(responseText); } catch (e) { response = null; } }
+        }
+        const res = { status: r.status, statusText: r.statusText, responseText, response, finalUrl: r.url, readyState: 4 };
+        if (opts.onreadystatechange) opts.onreadystatechange(res);
+        if (opts.onload) opts.onload(res);
+      })
+      .catch((e) => {
+        if (e && e.name === 'AbortError') { if (opts.ontimeout) opts.ontimeout(e); }
+        else if (opts.onerror) opts.onerror(e);
+      })
+      .finally(() => { if (timer) clearTimeout(timer); });
+    return { abort: () => { try { controller.abort(); } catch (e) {} } };
   };
+  window.GM = window.GM || {};
+  for (const n of ['getValue','setValue','deleteValue','listValues','getValues','setValues','deleteValues','addValueChangeListener','removeValueChangeListener','addStyle','addElement','setClipboard','log','notification','openInTab','registerMenuCommand','unregisterMenuCommand','xmlhttpRequest','download']) window.GM[n] = window['GM_' + n];
+  window.GM.info = window.GM_info;
 })();\n`;
 }
 
