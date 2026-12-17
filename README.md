@@ -28,7 +28,7 @@ You are not locked to NVIDIA. Agent Huang speaks the OpenAI-compatible API, so y
 
 ## Download
 
-Get the latest build: **[agent-huang.zip](https://github.com/jimmytherat33/agent-huang/releases/download/v0.5.74/agent-huang.zip)** (~4 MB)
+Get the latest build: **[agent-huang.zip](https://github.com/jimmytherat33/agent-huang/releases/download/v0.5.76/agent-huang.zip)** (~4 MB)
 
 ## Install
 
@@ -143,7 +143,9 @@ Agent Huang includes a userscript manager. Paste scripts you already use in Tamp
 Record how you use a site once, then let the agent reuse that demonstration as context.
 
 - Open **Library -> Recordings**, go to the site you want to demonstrate, and press **Start**. Interact normally: click, type, use keys, navigate, and let the page change. Press **Stop** when done.
-- The recorder captures clicks, typing, key presses, navigation and summarized DOM changes. Password fields are masked; other page content you type or change is recorded, so avoid recording sensitive data.
+- The recorder captures clicks, typing, key presses, navigation, summarized DOM changes, console output, page errors and network request metadata. It runs in every frame, tags events with the frame URL, and pierces shadow DOM when building selectors. Password fields are masked; other page content you type or change is recorded, so avoid recording sensitive data.
+- When recording stops, a screenshot of the tab is saved with the record (useful for canvas/3D/game pages). Use **Screenshot** in the record row to download it.
+- Very long recordings are capped and marked **capped** instead of silently losing data.
 - Every recording is archived with the site name, page title, URL, time, duration and event count. A new recording for the same site is **added** to the archive; old records are never replaced automatically. Delete records yourself when you no longer need them.
 - On stop, the agent analyzes the record and writes a description of the workflow, controls and state changes. Use **Analyze** to regenerate it, edit the note field, or **View events** / **Download** to inspect the raw record. Both the agent analysis and your note are included when the record is loaded into a prompt.
 - Each record has a **Use in prompt** checkbox. Ticked records for the current site are injected into the next prompt as workflow examples (not live instructions). The **Records** chip in the session toolbar shows how many are loaded for the active site; click **+** to manage them.

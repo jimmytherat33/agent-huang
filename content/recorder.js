@@ -13,20 +13,36 @@
 
   const clip = (v, n) => String(v === null || v === undefined ? "" : v).slice(0, n);
   const now = () => Date.now();
+  const frameLabel = window.top === window ? "top" : clip(location.href, 300);
+
+  function segment(node) {
+    if (node.id && !/[^A-Za-z0-9_-]/.test(node.id)) return "#" + node.id;
+    let n = 1, sib = node;
+    while ((sib = sib.previousElementSibling)) if (sib.tagName === node.tagName) n++;
+    return node.tagName.toLowerCase() + ":nth-of-type(" + n + ")";
+  }
 
   function cssPath(node) {
-    const parts = [];
+    const roots = [];
+    let parts = [];
     let cur = node;
-    while (cur && cur.nodeType === 1 && parts.length < 12) {
+    let guard = 0;
+    while (cur && cur.nodeType === 1 && guard++ < 30) {
       if (cur === document.body) { parts.unshift("body"); break; }
       if (cur === document.documentElement) break;
-      if (cur.id && !/[^A-Za-z0-9_-]/.test(cur.id)) { parts.unshift("#" + cur.id); break; }
-      let n = 1, sib = cur;
-      while ((sib = sib.previousElementSibling)) if (sib.tagName === cur.tagName) n++;
-      parts.unshift(cur.tagName.toLowerCase() + ":nth-of-type(" + n + ")");
-      cur = cur.parentElement;
+      parts.unshift(segment(cur));
+      if (cur.id && !/[^A-Za-z0-9_-]/.test(cur.id)) break;
+      const root = cur.getRootNode && cur.getRootNode();
+      if (root && root.host) {
+        roots.unshift(parts.join(" > "));
+        parts = [];
+        cur = root.host;
+      } else {
+        cur = cur.parentElement;
+      }
     }
-    return parts.join(" > ");
+    if (parts.length) roots.unshift(parts.join(" > "));
+    return roots.join(" >>> ");
   }
 
   function attrsOf(el) {
@@ -51,6 +67,7 @@
       attrs: attrsOf(t),
       x: Math.round(r.left + r.width / 2),
       y: Math.round(r.top + r.height / 2),
+      frame: frameLabel,
       ...extra,
     };
   }
@@ -138,6 +155,71 @@
     }
   }
 
+  let consoleHooks = null;
+  let netHooks = null;
+  const fmtArg = (a) => {
+    if (typeof a === "string") return a;
+    try { const s = JSON.stringify(a); if (s !== undefined) return s; } catch (e) {}
+    try { return String(a); } catch (e) { return "[unprintable]"; }
+  };
+  const onWindowError = (e) => push({ type: "error", text: clip(e.message || String(e.error || e), 500), summary: e.filename ? e.filename + ":" + (e.lineno || 0) : "", frame: frameLabel });
+  const onRejection = (e) => push({ type: "error", text: "unhandled rejection: " + clip((e.reason && e.reason.message) || e.reason || "", 500), frame: frameLabel });
+
+  function installHooks() {
+    if (!consoleHooks) {
+      consoleHooks = { levels: {} };
+      for (const level of ["log", "info", "warn", "error"]) {
+        const orig = console[level];
+        consoleHooks.levels[level] = orig;
+        console[level] = function (...args) {
+          try { push({ type: "console", level, text: clip(args.map(fmtArg).join(" "), 1000), frame: frameLabel }); } catch (e) {}
+          return orig.apply(console, args);
+        };
+      }
+      window.addEventListener("error", onWindowError, true);
+      window.addEventListener("unhandledrejection", onRejection, true);
+    }
+    if (!netHooks && window.fetch && window.XMLHttpRequest) {
+      netHooks = { fetch: window.fetch, open: XMLHttpRequest.prototype.open, send: XMLHttpRequest.prototype.send };
+      window.fetch = function (input, init) {
+        const url = typeof input === "string" ? input : (input && input.url) || "";
+        const method = (init && init.method) || (input && input.method) || "GET";
+        const t0 = now();
+        const p = netHooks.fetch.apply(this, arguments);
+        if (p && p.then) p.then((res) => {
+          push({ type: "network", method, url: clip(url, 500), status: res.status, durationMs: now() - t0, frame: frameLabel });
+        }, (err) => {
+          push({ type: "network", method, url: clip(url, 500), error: clip(err && err.message || err, 160), durationMs: now() - t0, frame: frameLabel });
+        });
+        return p;
+      };
+      XMLHttpRequest.prototype.open = function (method, url) {
+        this.__ccaNet = { method, url: String(url), t0: now() };
+        return netHooks.open.apply(this, arguments);
+      };
+      XMLHttpRequest.prototype.send = function () {
+        const info = this.__ccaNet || {};
+        this.addEventListener("loadend", () => {
+          try { push({ type: "network", method: info.method || "", url: clip(info.url || "", 500), status: this.status, durationMs: now() - (info.t0 || now()), frame: frameLabel }); } catch (e) {}
+        });
+        return netHooks.send.apply(this, arguments);
+      };
+    }
+  }
+
+  function uninstallHooks() {
+    if (consoleHooks) {
+      for (const level of Object.keys(consoleHooks.levels)) console[level] = consoleHooks.levels[level];
+      window.removeEventListener("error", onWindowError, true);
+      window.removeEventListener("unhandledrejection", onRejection, true);
+      consoleHooks = null;
+    }
+    if (netHooks) {
+      try { window.fetch = netHooks.fetch; XMLHttpRequest.prototype.open = netHooks.open; XMLHttpRequest.prototype.send = netHooks.send; } catch (e) {}
+      netHooks = null;
+    }
+  }
+
   function start(id) {
     if (active && recordingId === id) return;
     recordingId = id;
@@ -155,7 +237,8 @@
         characterDataOldValue: true,
       });
     } catch (e) {}
-    push({ type: "page", url: location.href, title: document.title, summary: "recording started" });
+    installHooks();
+    push({ type: "page", url: location.href, title: document.title, summary: "recording started", frame: frameLabel });
   }
 
   function stop() {
@@ -169,6 +252,7 @@
     queue = [];
     active = false;
     recordingId = "";
+    uninstallHooks();
     if (observer) { try { observer.disconnect(); } catch (e) {} observer = null; }
     return pending;
   }

@@ -1620,7 +1620,7 @@ function recordingCard(rec) {
   const meta = document.createElement("div");
   meta.className = "skills-group recording-meta";
   const dur = fmtRecordingDuration(rec.durationMs);
-  meta.textContent = [fmtRecordingWhen(rec.createdAt), dur, (rec.eventCount || 0) + " events", rec.status || ""].filter(Boolean).join(" \u00b7 ");
+  meta.textContent = [fmtRecordingWhen(rec.createdAt), dur, (rec.eventCount || 0) + " events", rec.capped ? "capped" : "", rec.screenshot ? "screenshot" : "", rec.status || ""].filter(Boolean).join(" \u00b7 ");
 
   const analysis = document.createElement("div");
   analysis.className = "recording-analysis";
@@ -1670,7 +1670,7 @@ function recordingCard(rec) {
     if (!pre) {
       pre = document.createElement("pre");
       pre.className = "recording-events";
-      card.insertBefore(pre, actions);
+      body.insertBefore(pre, actions);
     }
     btn.disabled = true;
     try {
@@ -1687,6 +1687,7 @@ function recordingCard(rec) {
     if (!res.ok) throw new Error(res.error || "load failed");
     downloadText("recording-" + rec.site + "-" + rec.id + ".json", JSON.stringify(res.recording, null, 2), "application/json");
   });
+  if (rec.screenshot) add("Screenshot", async () => downloadFile(rec.screenshot, "global"));
   add("Delete", async () => {
     if (!confirm("Delete this record? This cannot be undone.")) return;
     const res = await send({ type: "recording-delete", id: rec.id });
