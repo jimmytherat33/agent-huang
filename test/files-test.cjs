@@ -97,8 +97,14 @@ function check(name, cond, extra) {
   const staged2 = await bgSend({ type: "call-tool", name: "append_file", args: { name: "tool/staged.js", content: " return 1; }\n" } });
   const stagedRead = await bgSend({ type: "get-file", sessionId: "global", name: "tool/staged.js" });
   check("append_file completes a staged file", staged2.ok && staged2.result.complete === true && stagedRead.file && stagedRead.file.content.includes("function broken()") && stagedRead.file.content.includes("return 1;"));
+  await bgSend({ type: "call-tool", name: "append_file", args: { name: "tool/finalize.js", content: "function x(){ if (true) { return 1;\n" } });
+  const finalized = await bgSend({ type: "call-tool", name: "finalize_file", args: { name: "tool/finalize.js" } });
+  const finalizedRead = await bgSend({ type: "get-file", sessionId: "global", name: "tool/finalize.js" });
+  check("finalize_file closes a staged file", finalized.ok && finalized.result.ok === true && finalized.result.balance === "complete" && finalizedRead.file && finalizedRead.file.content.trim().endsWith("}"), finalized);
   const inferred = await bgSend({ type: "call-tool", name: "save_file", args: { content: "// ==UserScript==\n// @name         My Cool Tracker\n// ==/UserScript==\nconsole.log('inferred');\n", mode: "overwrite" } });
   check("save_file infers a name from @name", inferred.ok && inferred.result.saved === true && inferred.result.name === "my-cool-tracker.user.js", inferred);
+  const oversized = await bgSend({ type: "call-tool", name: "save_file", args: { name: "x".repeat(250), content: "// ==UserScript==\n// @name         Recovered Name\n// ==/UserScript==\nconsole.log('recovered');\n", mode: "overwrite" } });
+  check("save_file recovers an oversized name", oversized.ok && oversized.result.saved === true && oversized.result.name === "recovered-name.user.js", oversized);
   const regexOk = await bgSend({ type: "call-tool", name: "save_file", args: { name: "tool/regex.js", content: "function esc(s){ return s.replace(/[&<>\"']/g, function(c){ return c; }); }\nconst t = `outer ${`inner`} done`;\n", mode: "overwrite" } });
   check("save_file accepts regex and nested-template code", regexOk.ok && regexOk.result.saved === true, regexOk);
   const malformed = await bgSend({ type: "call-tool", name: "save_file", args: { name: "tool/malformed.js", content: "el.innerHTML = '<div style=\"justify-content=space-between;cursor=pointer\">x</div><input type=\"range\" min=\" max=\"1\" step=\"\" value=\"\">';\n", mode: "overwrite" } });
