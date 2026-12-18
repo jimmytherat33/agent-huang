@@ -23,7 +23,7 @@ It speaks the OpenAI-compatible API, so it works with NVIDIA NIM, OpenAI, Claude
 
 ## Quick start
 
-1. Download the latest [agent-huang.zip](https://github.com/jimmytherat33/agent-huang/releases/download/v0.6.3/agent-huang.zip).
+1. Download the latest [agent-huang.zip](https://github.com/jimmytherat33/agent-huang/releases/download/v0.6.4/agent-huang.zip).
 2. Unzip it, open `chrome://extensions`, enable **Developer mode**, and click **Load unpacked**.
 3. Open **Settings**, pick a provider (NVIDIA is the default), add your API key, and save.
 4. Open the sidebar and give the agent a task.
@@ -146,7 +146,7 @@ Settings also control max context messages, max tool rounds, context window, max
 
 ## Reliability
 
-- Transient API failures retry with visible countdowns; 503s are capped.
+- Transient API failures retry with visible countdowns; 429/500/502/504 use backoff and 503s are capped.
 - Unsupported sampling parameters are dropped and retried.
 - Invalid or truncated tool-call arguments stored in a session are repaired before sending, instead of poisoning every later request.
 - Staged code files can be finalized with `finalize_file`, and `patch_file` may still apply edits that reduce an existing imbalance.
